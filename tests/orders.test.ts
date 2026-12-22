@@ -186,7 +186,7 @@ describe("export and import", () => {
 
 describe("message for the client", () => {
   const share = (order: Order, prices: SharedPrices, locale: "en" | "it" = "it") =>
-    shareMessage(order, world.orders.summary(order), { prices, locale, now: world.clock.now(), timeZone: "Europe/Rome" }).replaceAll("\u00a0", " ");
+    shareMessage(order, world.orders.summary(order), { prices, cart: null, locale, now: world.clock.now(), timeZone: "Europe/Rome" }).replaceAll("\u00a0", " ");
 
   it("lists items, links, state and total in the three ways", () => {
     const order = world.order([{ ...one("GATE-ONE-EU"), quantity: 3 }, { ...one("EYE-T-W"), optional: true }], ITALY);

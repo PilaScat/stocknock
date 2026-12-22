@@ -1,5 +1,6 @@
 import { copyFor, formatDate, formatMoney, type Copy, type Locale } from "../i18n/index.js";
 import { productUrl } from "../store/regions.js";
+import type { CartLink } from "./carts.js";
 import { lineName, priceBasis, stateLabel } from "./labels.js";
 import type { Order } from "./model.js";
 import { vatOf, type Line, type OrderSummary } from "./summary.js";
@@ -9,6 +10,7 @@ export type SharedPrices = (typeof SHARED_PRICES)[number];
 
 export interface ShareOptions {
   prices: SharedPrices;
+  cart: CartLink | null;
   locale: Locale;
   now: number;
   timeZone?: string;
@@ -38,7 +40,13 @@ export function shareMessage(order: Order, summary: OrderSummary, options: Share
           ...(summary.totals.unpriced > 0 ? [copy.share.unpriced] : []),
           copy.share.dated(day),
         ];
-  return [copy.share.heading(order.name, copy.stores[order.store]), ...lines, ending.join("\n")].join("\n\n");
+  const cart = options.cart === null ? [] : [cartText(options.cart, copy)];
+  return [copy.share.heading(order.name, copy.stores[order.store]), ...cart, ...lines, ending.join("\n")].join("\n\n");
+}
+
+function cartText({ url, left }: CartLink, copy: Copy): string {
+  const missing = left.length > 0 ? [copy.share.notInCart(left.map(lineName).join("; "))] : [];
+  return [copy.share.cart, url, ...missing].join("\n");
 }
 
 function lineText(line: Line, order: Order, copy: Copy, locale: Locale, amount: ((net: number) => string) | null): string {

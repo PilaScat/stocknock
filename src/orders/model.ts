@@ -58,6 +58,7 @@ export const purchaseSchema = z.object({
       displaySku: z.string(),
       productSlug: z.string(),
       variantSlug: z.string(),
+      variantId: z.string().nullable(),
       title: z.string(),
       variant: z.string().nullable(),
       imageUrl: z.url({ protocol: /^https$/ }).nullable(),

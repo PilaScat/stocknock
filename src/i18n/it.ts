@@ -39,6 +39,8 @@ export const it: Copy = {
   testMessage: { title: "Stocknock: messaggio di prova", body: "Gli avvisi dei tuoi ordini arrivano qui" },
   share: {
     heading: (order, store) => `${order}, store UniFi ${store}`,
+    cart: "Carrello già pronto:",
+    notInCart: (items) => `Non sono nel carrello: ${items}`,
     optional: "facoltativo",
     total: (total, basis) => `Totale: ${total}, ${basis}`,
     optionalCounted: "Il totale comprende i facoltativi",

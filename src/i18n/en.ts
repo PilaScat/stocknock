@@ -41,6 +41,8 @@ export const en = {
   testMessage: { title: "Stocknock: test message", body: "The alerts of your orders arrive here" },
   share: {
     heading: (order: string, store: string) => `${order}, UniFi store ${store}`,
+    cart: "Cart ready to buy:",
+    notInCart: (items: string) => `Not in the cart: ${items}`,
     optional: "optional",
     total: (total: string, basis: string) => `Total: ${total}, ${basis}`,
     optionalCounted: "Optional items are in the total",

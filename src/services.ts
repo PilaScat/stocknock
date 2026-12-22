@@ -4,6 +4,7 @@ import { createLogger, type Logger } from "./log.js";
 import type { Notifier } from "./notify/apprise.js";
 import { Destinations } from "./notify/destinations.js";
 import { Outbox } from "./notify/outbox.js";
+import { Carts } from "./orders/carts.js";
 import { Orders } from "./orders/orders.js";
 import { Settings } from "./settings.js";
 import { Catalog } from "./store/catalog.js";
@@ -35,6 +36,7 @@ export interface Services {
   sync: StoreSync;
   tax: TaxRates;
   orders: Orders;
+  carts: Carts;
   destinations: Destinations;
   outbox: Outbox;
   watcher: Watcher;
@@ -53,8 +55,9 @@ export function createServices(options: ServicesOptions): Services {
   const sync = new StoreSync({ catalog, schedule, reader, clock, log });
   const tax = new TaxRates({ db, reader, schedule, clock });
   const orders = new Orders({ db, catalog, tax, clock });
+  const carts = new Carts({ client, schedule, clock, log });
   const outbox = new Outbox({ db, destinations, notifier, clock, log });
   const watch = new OrderWatch({ db, orders, outbox, clock, locale: () => settings.values().language, timeZone });
   const watcher = new Watcher({ orders, sync, schedule, tax, watch, outbox, clock, log });
-  return { db, version, settings, catalog, schedule, sync, tax, orders, destinations, outbox, watcher, log };
+  return { db, version, settings, catalog, schedule, sync, tax, orders, carts, destinations, outbox, watcher, log };
 }
