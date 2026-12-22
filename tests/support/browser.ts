@@ -52,6 +52,7 @@ export class Page {
   readonly problems: string[] = [];
   readonly outside: string[] = [];
   readonly workers: string[] = [];
+  isClosed = false;
   readonly #call: (method: string, params?: Params) => Promise<Params>;
   readonly #close: () => Promise<void>;
   readonly #allow: (permission: string) => Promise<unknown>;
@@ -67,6 +68,7 @@ export class Page {
   }
 
   close(): Promise<void> {
+    this.isClosed = true;
     return this.#close();
   }
 
@@ -195,7 +197,11 @@ export class Browser {
     );
     this.#listeners.add(({ sessionId: from, method, params = {} }) => {
       if (from !== sessionId) return;
-      if (method === "Fetch.requestPaused") void this.#answer(call, page, origin, pictureAt, params);
+      if (method === "Fetch.requestPaused") {
+        this.#answer(call, page, origin, pictureAt, params).catch((error: unknown) => {
+          if (!page.isClosed) page.problems.push(String(error));
+        });
+      }
       if (method === "ServiceWorker.workerRegistrationUpdated") page.workers.push(...workersOf(origin, params));
       if (method === "Runtime.exceptionThrown") page.problems.push(JSON.stringify(params.exceptionDetails));
       if (method === "Log.entryAdded") {

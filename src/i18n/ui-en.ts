@@ -79,6 +79,9 @@ export const uiEn = {
     create: "Create order",
     import: "Import orders",
     importHint: "A file exported from Stocknock",
+    chooseFile: "Choose file",
+    noFile: "No file chosen",
+    fileChosen: "File chosen",
     importAction: "Import",
   },
   order: {

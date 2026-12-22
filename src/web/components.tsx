@@ -19,16 +19,20 @@ const LOOKS = {
   danger: "px-4 border border-danger text-danger hover:bg-raised",
 } as const;
 
+type Look = keyof typeof LOOKS;
+
+export const buttonClass = (look: Look): string => cx(BUTTON, LOOKS[look]);
+
 export interface ButtonProps {
   label: string;
-  look?: keyof typeof LOOKS;
+  look?: Look;
   icon?: IconName;
   [attribute: string]: unknown;
 }
 
 export function Button({ label, look = "secondary", icon, class: extra, type = "submit", ...rest }: ButtonProps) {
   return (
-    <button type={type as "submit"} class={cx(BUTTON, LOOKS[look], extra as string)} {...rest}>
+    <button type={type as "submit"} class={cx(buttonClass(look), extra as string)} {...rest}>
       {icon ? <Icon name={icon} /> : null}
       <span data-label>{label}</span>
     </button>
@@ -37,7 +41,7 @@ export function Button({ label, look = "secondary", icon, class: extra, type = "
 
 export function LinkButton({ label, look = "secondary", icon, href, class: extra, ...rest }: ButtonProps & { href: string }) {
   return (
-    <a href={href} class={cx(BUTTON, LOOKS[look], extra as string)} {...rest}>
+    <a href={href} class={cx(buttonClass(look), extra as string)} {...rest}>
       {icon ? <Icon name={icon} /> : null}
       {label}
     </a>

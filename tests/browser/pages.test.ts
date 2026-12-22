@@ -1,7 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAdaptorServer, type ServerType } from "@hono/node-server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { exportOrders } from "../../src/orders/transfer.js";
 import { createApp } from "../../src/web/app.js";
 import { loadAssets } from "../../src/web/assets.js";
 import { Browser, pressed, type Page } from "../support/browser.js";
@@ -220,6 +224,35 @@ describe("orders", () => {
     expect(await page.text()).toMatch(/Order deleted[\s\S]*No open orders/);
     await page.open(`${base}/`);
     expect(await page.text()).not.toContain("Order deleted");
+  });
+
+  it("keeps the header in place between a short page and one that scrolls", async () => {
+    const measured = () => page.run<{ scrolls: boolean; logo: number }>("({ scrolls: document.documentElement.scrollHeight > innerHeight, logo: document.querySelector('header a').getBoundingClientRect().x })");
+    await page.open(`${base}/`);
+    const short = await measured();
+    await page.open(`${base}/settings`);
+    const long = await measured();
+    expect([short.scrolls, long.scrolls]).toEqual([false, true]);
+    expect(long.logo).toBe(short.logo);
+  });
+
+  it("names the chosen file, and imports it", async () => {
+    world.order([{ choices: [{ sku: "DOOR-S-EU" }] }], { name: "Lodge" });
+    const folder = mkdtempSync(join(tmpdir(), "stocknock-file-"));
+    const path = join(folder, "lodge.json");
+    writeFileSync(path, JSON.stringify(exportOrders(world.orders.list())));
+    const shown = () => page.run<string>("document.querySelector('[data-file]').parentElement.innerText.replace(/\\s+/g, ' ')");
+    await page.open(`${base}/settings`);
+    expect(await shown()).toBe("Choose file No file chosen");
+    await page.send("DOM.enable");
+    const { root } = await page.send("DOM.getDocument");
+    const { nodeId } = await page.send("DOM.querySelector", { nodeId: (root as { nodeId: number }).nodeId, selector: "#file" });
+    await page.send("DOM.setFileInputFiles", { nodeId, files: [path] });
+    await page.until("document.querySelector('[data-file-name]').textContent === 'lodge.json'");
+    expect(await shown()).toBe("Choose file lodge.json");
+    await page.submit(pressed("Import"));
+    expect(await page.text()).toMatch(/Orders imported[\s\S]*Lodge/);
+    rmSync(folder, { recursive: true });
   });
 
   it("keeps the theme chosen by hand", async () => {
