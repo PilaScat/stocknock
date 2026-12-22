@@ -52,6 +52,13 @@ Not affiliated with, endorsed by or sponsored by Ubiquiti Inc.
 
 ## Quick start
 
+### On Unraid
+
+1. Open the **Apps** tab, search for `stocknock` and press **Install**.
+2. The template already proposes the data folder `/mnt/user/appdata/stocknock` and `PUID` 99 / `PGID` 100: just press **Apply**.
+
+The details are in [docs/operations.md](docs/operations.md#deploy-on-unraid).
+
 ### With Docker
 
 ```sh
