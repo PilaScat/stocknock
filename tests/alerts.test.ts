@@ -72,6 +72,31 @@ describe("alerts", () => {
     expect(await messages()).toEqual([]);
   });
 
+  it("tells the old and the new total when another accepted variant counts", async () => {
+    world.order([{ choices: [{ sku: "DOOR-S-EU" }, { sku: "GATE-ONE-EU" }] }], { vat: true, country: "IT" });
+    await world.next();
+    set("DOOR-S-EU", { status: "SoldOut" });
+    expect(await messages()).toEqual(["Office: prezzo cambiato\nDa 42,70 € a 602,68 €: 1 × Gate One al posto di 1 × Door Sensor\nTotale da 42,70 € a 602,68 €, IVA inclusa"]);
+    expect(await messages()).toEqual([]);
+    set("DOOR-S-EU", inStock);
+    expect(await messages()).toEqual(["Office: prezzo cambiato\nDa 602,68 € a 42,70 €: 1 × Door Sensor al posto di 1 × Gate One\nTotale da 602,68 € a 42,70 €, IVA inclusa"]);
+  });
+
+  it("counts the pieces of each variant, and a price that moves in the same round", async () => {
+    world.order([{ quantity: 2, choices: [{ sku: "GATE-ONE-EU" }, { sku: "DOOR-S-EU", multiplier: 3 }] }]);
+    set("GATE-ONE-EU", { status: "SoldOut" });
+    set("DOOR-S-EU", { price: 4_000, withSurcharges: 4_000 });
+    expect((await messages())[0]).toBe("Office: prezzo cambiato\nDa 988,00 € a 240,00 €: 6 × Door Sensor al posto di 2 × Gate One\nTotale da 988,00 € a 240,00 €, IVA esclusa");
+  });
+
+  it("keeps quiet about the variant that counts when the prices are off", async () => {
+    const { id } = world.order([{ choices: [{ sku: "DOOR-S-EU" }, { sku: "GATE-ONE-EU" }] }]);
+    world.orders.update(id, { alerts: { ready: true, items: true, restock: true, price: false } });
+    await world.next();
+    set("DOOR-S-EU", { status: "SoldOut" });
+    expect(await messages()).toEqual([]);
+  });
+
   it("warns for every price change, up and down, with VAT when the order has it", async () => {
     world.order([{ ...one("DOOR-S-EU"), quantity: 2 }], { vat: true, country: "IT" });
     await world.next();

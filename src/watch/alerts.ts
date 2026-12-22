@@ -19,6 +19,7 @@ const TOGGLE_OF: Record<ItemChange["kind"], keyof AlertToggles> = {
   restock: "restock",
   passed: "restock",
   price: "price",
+  switched: "price",
 };
 
 export function alertFor(order: Order, summary: OrderSummary, changes: Changes, locale: Locale): Alert | null {
@@ -31,12 +32,16 @@ export function alertFor(order: Order, summary: OrderSummary, changes: Changes, 
   const basis = priceBasis(order.store, taxRate !== null, copy);
   const lines = items.map((change) => changeText(change, order, copy, locale, amount));
   const total = amount(summary.totals.net);
-  const totals = items.some(({ kind }) => kind === "price")
+  const totals = items.some(isAboutPrice)
     ? [copy.alerts.totalMoved(amount(changes.previousNet), total, basis)]
     : ready === true
       ? [copy.alerts.total(total, basis)]
       : [];
   return { title: titleOf(order, summary, ready, items, copy), body: [...lines, ...totals].join("\n") || statusLines(summary, copy, locale) };
+}
+
+function isAboutPrice({ kind }: ItemChange): boolean {
+  return TOGGLE_OF[kind] === "price";
 }
 
 function withoutRepeats(items: ItemChange[]): ItemChange[] {
@@ -48,7 +53,7 @@ function titleOf(order: Order, summary: OrderSummary, ready: boolean | null, ite
   const { available, lines } = summary;
   if (ready === false) return copy.alerts.notReady(order.name);
   if (ready === true) return available === lines.length ? copy.alerts.ready(order.name) : copy.alerts.readyWithout(order.name, available, lines.length);
-  if (items.every(({ kind }) => kind === "price")) return copy.alerts.priceChange(order.name);
+  if (items.every(isAboutPrice)) return copy.alerts.priceChange(order.name);
   return copy.alerts.progress(order.name, available, lines.length);
 }
 
@@ -86,6 +91,8 @@ function changeText(change: ItemChange, order: Order, copy: Copy, locale: Locale
       return copy.alerts.restockPassed(name, day(change.on));
     case "price":
       return copy.alerts.price(choiceName(choice), amount(change.from), amount(change.to));
+    case "switched":
+      return copy.alerts.switched(countedName(choice), countedName(change.replaced), amount(change.from), amount(change.to));
   }
 }
 

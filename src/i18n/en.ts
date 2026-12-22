@@ -38,6 +38,7 @@ export const en = {
     restockDropped: (item: string, from: string) => `Return date removed, it was ${from}: ${item}`,
     restockPassed: (item: string, date: string) => `Expected on ${date}, still not available: ${item}`,
     price: (item: string, from: string, to: string) => `From ${from} to ${to}: ${item}`,
+    switched: (item: string, replaced: string, from: string, to: string) => `From ${from} to ${to}: ${item} in place of ${replaced}`,
     total: (total: string, basis: string) => `Total ${total}, ${basis}`,
     totalMoved: (from: string, to: string, basis: string) => `Total from ${from} to ${to}, ${basis}`,
   },

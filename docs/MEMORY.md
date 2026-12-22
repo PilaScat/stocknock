@@ -43,6 +43,7 @@ Measured on 22/12/2026 on the four stores.
 - **The variant that counts** for the total is the first one in stock in order of preference, otherwise the first of the list. A variant can count for more pieces: three single sensors in place of a pack of three.
 - **An alert compares two snapshots** of the order: the one saved after the last round and the one of now. The first snapshot of an item gives no alert, and is taken only from what the last round read: an order created or reopened on an old catalogue waits for the next round. A round that stops halfway is compared too, because the pages it read are good.
 - **An edit compares first, then takes a new snapshot**: what the store changed before the edit is still told, what the edit itself changes is not.
+- **The total can move without any price changing**, when another accepted variant starts to count. It is a price alert, with the cost of the item before and after; a switch at the same cost says nothing.
 - **The snapshot and the messages are saved in the same transaction**, so a restart neither loses nor repeats an alert. A message leaves the outbox only when Apprise says it went; until then it is tried again, at most every hour, and the later ones for the same destination wait their turn.
 - **State and date belong to one variant.** The table and the message give those of the variant that counts; the headline and the alerts about a return give the first date among the accepted variants, with the name of the variant it belongs to.
 - **A bought order has no cart link**: it would invite to buy it twice.

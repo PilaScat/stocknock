@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Line, OrderSummary } from "../orders/summary.js";
+import type { Line, OrderSummary, PricedChoice } from "../orders/summary.js";
 import { unitPrice } from "../store/catalog.js";
 import { UNLISTED } from "../store/status.js";
 
@@ -7,6 +7,7 @@ const itemSnapshot = z.object({
   availability: z.enum(["available", "preorder", "missing", "unlisted"]),
   restockOn: z.string().nullable(),
   passed: z.string().nullable(),
+  counted: z.string(),
   prices: z.record(z.string(), z.number()),
 });
 type ItemSnapshot = z.infer<typeof itemSnapshot>;
@@ -22,7 +23,8 @@ export type ItemChange =
   | { kind: "available" | "gone" | "unlisted" | "preorder"; line: Line }
   | { kind: "restock"; line: Line; from: string | null; to: string | null }
   | { kind: "passed"; line: Line; on: string }
-  | { kind: "price"; line: Line; from: number; to: number };
+  | { kind: "price"; line: Line; from: number; to: number }
+  | { kind: "switched"; line: Line; replaced: PricedChoice; from: number; to: number };
 
 export interface Changes {
   ready: boolean | null;
@@ -63,7 +65,7 @@ function itemSnapshotOf(line: Line, availability: ItemSnapshot["availability"], 
     return price === null ? [] : [[sku, price] as const];
   });
   const passed = isPassed(line, today) ? line.restockOn : (before?.passed ?? null);
-  return { availability, restockOn: line.restockOn, passed, prices: { ...before?.prices, ...Object.fromEntries(prices) } };
+  return { availability, restockOn: line.restockOn, passed, counted: line.pick.sku, prices: { ...before?.prices, ...Object.fromEntries(prices) } };
 }
 
 function isPassed(line: Line, today: string): boolean {
@@ -82,7 +84,7 @@ export function changesBetween(previous: Snapshot, summary: OrderSummary, today:
 }
 
 function changesOf(line: Line, before: ItemSnapshot, today: string): ItemChange[] {
-  return [...availabilityChange(line, before), ...restockChange(line, before, today), ...priceChange(line, before)];
+  return [...availabilityChange(line, before), ...restockChange(line, before, today), ...(line.pick.sku === before.counted ? priceChange(line, before) : switchChange(line, before))];
 }
 
 function availabilityChange(line: Line, before: ItemSnapshot): ItemChange[] {
@@ -101,4 +103,13 @@ function priceChange(line: Line, before: ItemSnapshot): ItemChange[] {
   const from = before.prices[line.pick.sku];
   const to = line.pick.entry && unitPrice(line.pick.entry);
   return from === undefined || to === null || from === to ? [] : [{ kind: "price", line, from, to }];
+}
+
+function switchChange(line: Line, before: ItemSnapshot): ItemChange[] {
+  const replaced = line.choices.find(({ sku }) => sku === before.counted);
+  const price = before.prices[before.counted];
+  if (replaced === undefined || price === undefined || line.base === null) return [];
+  const from = price * replaced.pieces;
+  const to = line.base + line.surcharge;
+  return from === to ? [] : [{ kind: "switched", line, replaced, from, to }];
 }

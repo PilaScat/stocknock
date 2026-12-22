@@ -36,6 +36,7 @@ export const it: Copy = {
     restockDropped: (item, from) => `Data di rientro tolta, era ${from}: ${item}`,
     restockPassed: (item, date) => `Atteso per il ${date}, ancora non disponibile: ${item}`,
     price: (item, from, to) => `Da ${from} a ${to}: ${item}`,
+    switched: (item, replaced, from, to) => `Da ${from} a ${to}: ${item} al posto di ${replaced}`,
     total: (total, basis) => `Totale ${total}, ${basis}`,
     totalMoved: (from, to, basis) => `Totale da ${from} a ${to}, ${basis}`,
   },
