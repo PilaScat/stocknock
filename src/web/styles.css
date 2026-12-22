@@ -1,0 +1,216 @@
+@import "tailwindcss" source(none);
+@source "../";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 100 700;
+  src: url("/assets/plex-sans-latin.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 100 700;
+  src: url("/assets/plex-sans-latin-ext.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  src: url("/assets/plex-mono-latin-400.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 500;
+  src: url("/assets/plex-mono-latin-500.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --page: #fafafa;
+  --card: #ffffff;
+  --raised: #f4f4f5;
+  --plate: #ececee;
+  --well: #dcdce0;
+  --hairline: rgb(23 23 23 / 0.1);
+  --edge: rgb(23 23 23 / 0.2);
+  --ink: #171717;
+  --ink-2: #525252;
+  --ink-3: #6b6b70;
+  --socket: #77777d;
+  --accent: #005ed9;
+  --accent-hover: #0050ba;
+  --on-accent: #ffffff;
+  --lit: #006fff;
+  --pins: rgb(255 255 255 / 0.6);
+  --danger: #c4242a;
+  --photo: #dedee2;
+  --lift: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+.dark {
+  --page: #141415;
+  --card: #19191b;
+  --raised: #232325;
+  --plate: #1e1e20;
+  --well: #0f0f10;
+  --hairline: rgb(237 237 237 / 0.08);
+  --edge: rgb(237 237 237 / 0.18);
+  --ink: #ededed;
+  --ink-2: #a9a9ae;
+  --ink-3: #8f8f96;
+  --socket: #7a7a82;
+  --accent: #4797ff;
+  --accent-hover: #6aabff;
+  --on-accent: #0b1424;
+  --lit: #4797ff;
+  --pins: rgb(11 20 36 / 0.45);
+  --danger: #f0797d;
+  --photo: #4b4b51;
+  --lift: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-plate: var(--plate);
+  --color-hairline: var(--hairline);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-lit: var(--lit);
+  --color-danger: var(--danger);
+  --color-photo: var(--photo);
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --shadow-lift: var(--lift);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--hairline);
+  }
+
+  html {
+    color-scheme: light;
+    scroll-padding-top: 24px;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button,
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  summary {
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+.port-socket {
+  fill: var(--well);
+  stroke: var(--socket);
+}
+
+.port-pins {
+  stroke: var(--socket);
+}
+
+.port-on .port-socket {
+  fill: var(--lit);
+  stroke: var(--lit);
+}
+
+.port-on .port-pins {
+  stroke: var(--pins);
+}
+
+.port-dashed .port-socket {
+  fill: none;
+  stroke-dasharray: 3.4 2.6;
+}
+
+.port-dashed .port-pins {
+  stroke: none;
+}
+
+.port-cut .port-socket {
+  fill: none;
+}
+
+.span-available {
+  fill: var(--lit);
+}
+
+.span-missing {
+  fill: var(--socket);
+}
+
+.span-hit {
+  fill: transparent;
+}
+
+.span-grid {
+  stroke: var(--hairline);
+}
+
+[data-busy="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

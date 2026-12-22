@@ -30,6 +30,10 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
+    files: ["src/web/public/**"],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
     files: ["tests/**/*.ts", "scripts/**"],
     rules: {
       "no-console": "off",
