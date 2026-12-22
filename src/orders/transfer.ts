@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { transaction, type Database } from "../db/database.js";
 import type { Catalog } from "../store/catalog.js";
-import { MAX_ITEMS, ORDER_STATES, alertsSchema, itemInput, orderFields, purchaseSchema, type Order } from "./model.js";
+import { ALL_ALERTS, MAX_ITEMS, ORDER_STATES, alertsSchema, itemInput, orderFields, purchaseSchema, type Order } from "./model.js";
 import { OrderError, type Orders } from "./orders.js";
 
 const FORMAT = "stocknock-orders";
@@ -15,7 +15,7 @@ const transferSchema = z.object({
     .array(
       orderFields.extend({
         state: z.enum(ORDER_STATES).default("open"),
-        alerts: alertsSchema.default({ ready: true, items: true, restock: true, price: true }),
+        alerts: alertsSchema.default(ALL_ALERTS),
         items: z.array(itemInput).max(MAX_ITEMS),
         purchase: purchaseSchema.nullable().default(null),
       }),
@@ -74,6 +74,6 @@ function parseTransfer(text: string): Transfer {
   const result = transferSchema.safeParse(body);
   if (result.success) return result.data;
   const issue = result.error.issues[0];
-  const detail = `${issue?.path.join(".") ?? ""} ${issue?.message ?? ""}`.trim();
-  throw new OrderError("notExport", `The file is not a Stocknock export: ${detail}`, detail);
+  const place = issue?.path.join(".") ?? "";
+  throw new OrderError("notExport", `The file is not a Stocknock export: ${place} ${issue?.message ?? ""}`, place || null);
 }

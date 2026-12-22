@@ -1,5 +1,7 @@
 import { formatDate, formatDay, formatMoment, formatMoney, type Copy, type Locale } from "../i18n/index.js";
 
+const STARTS_WITH_WORD = /^\p{Lu}\p{Ll}/u;
+
 export interface Flash {
   tone: "info" | "danger";
   text: string;
@@ -23,7 +25,8 @@ export function cx(...names: (string | false | null | undefined)[]): string {
 
 export function sentence(...parts: (string | null | undefined)[]): string {
   const [first = "", ...rest] = parts.filter((part) => typeof part === "string" && part !== "") as string[];
-  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest.map((part) => part.charAt(0).toLowerCase() + part.slice(1))].join(", ");
+  const inner = rest.map((part) => (STARTS_WITH_WORD.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part));
+  return [first.charAt(0).toUpperCase() + first.slice(1), ...inner].join(", ");
 }
 
 export const money = (view: View, cents: number, currency: string): string => formatMoney(cents, currency, view.locale);

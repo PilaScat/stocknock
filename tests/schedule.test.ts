@@ -98,6 +98,13 @@ describe("round schedule", () => {
     }
   });
 
+  it("never waits less than the interval after a refusal", async () => {
+    const world = createWorld({ intervalMinutes: 720 });
+    world.store.refuse = { status: 429 };
+    await world.sync.round("eu", TRACKED, "timer");
+    expect(world.schedule.nextAt("eu", "timer") - world.clock.now()).toBe(12 * HOUR);
+  });
+
   it("forgets the refusals after a good round", async () => {
     const world = createWorld();
     world.store.refuse = { status: 403 };

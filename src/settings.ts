@@ -6,7 +6,7 @@ import { FALLBACK_LOCALE, LOCALES } from "./i18n/index.js";
 import { REGIONS, type StoreId } from "./store/regions.js";
 import { DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS } from "./store/schedule.js";
 
-const DAY_MINUTES = 24 * 60;
+export const MAX_INTERVAL_MINUTES = 24 * 60;
 
 const settingsSchema = z.object({
   language: z.enum(LOCALES).catch(FALLBACK_LOCALE),
@@ -14,14 +14,14 @@ const settingsSchema = z.object({
     .number()
     .int()
     .min(MIN_INTERVAL_MS / MINUTE)
-    .max(DAY_MINUTES)
+    .max(MAX_INTERVAL_MINUTES)
     .catch(DEFAULT_INTERVAL_MS / MINUTE),
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
 
 export const settingsInput = z
-  .object({ language: z.enum(LOCALES), intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(DAY_MINUTES) })
+  .object({ language: z.enum(LOCALES), intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(MAX_INTERVAL_MINUTES) })
   .partial();
 
 export class Settings {

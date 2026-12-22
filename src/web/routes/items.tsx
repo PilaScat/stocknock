@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { choiceName } from "../../orders/labels.js";
-import type { Choice, Order, OrderItem } from "../../orders/model.js";
+import { MAX_QUANTITY, type Choice, type Order, type OrderItem } from "../../orders/model.js";
 import { OrderError } from "../../orders/orders.js";
 import { readPasted, type PastedLine } from "../../orders/paste.js";
 import type { Services } from "../../services.js";
@@ -14,7 +14,7 @@ import { Thumbnail } from "../parts/thumbnail.js";
 import { cx, money, sentence, type View } from "../view.js";
 
 const MAX_RESULTS = 50;
-const quantityLimits = { type: "number", min: 1, max: 9999, step: 1, inputmode: "numeric", required: true } as const;
+const quantityLimits = { type: "number", min: 1, max: MAX_QUANTITY, step: 1, inputmode: "numeric", required: true } as const;
 
 function nameOf(entry: CatalogItem): string {
   return choiceName({ sku: entry.sku, pieces: 1, entry });

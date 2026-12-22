@@ -73,7 +73,7 @@ describe("access", () => {
     expect(await page.address()).toBe("/login");
     await page.open(`${base}/orders/new`);
     expect(await page.address()).toBe("/login");
-    await page.submit(pressed("Sign in with a passkey"));
+    await page.submit(pressed("Use a passkey"));
     expect(await page.address()).toBe("/");
     await page.open(`${base}/settings`);
     expect(await page.text()).toContain("last used on 22 Dec 2026");
@@ -115,7 +115,7 @@ describe("orders", () => {
     await page.fill({ list: "2 DOOR-S-EU\nhttps://uk.store.ui.com/uk/en/products/door-sensor\nnot-a-sku" });
     await page.submit(pressed("Read the list"));
     expect(await page.text()).toMatch(/Lines recognised: 1[\s\S]*Link of another store, United Kingdom[\s\S]*Not found in the catalogue/);
-    await page.submit(pressed("Add to the order"));
+    await page.submit(pressed("Add to order"));
     expect(world.orders.get(id).items).toHaveLength(2);
   });
 

@@ -106,7 +106,7 @@ describe("access pages", () => {
     expect(settings.text).toContain("Laptop for stocknock.example.test, never used");
 
     const guest = new Visitor(world);
-    expect((await guest.get("/login")).text).toContain("Sign in with a passkey");
+    expect((await guest.get("/login")).text).toContain("Use a passkey");
     const login = JSON.parse((await guest.postJson("/login/passkey/options", {})).body) as { challenge: string };
     expect((await guest.postJson("/login/passkey", { id: "nonsense" })).status).toBe(401);
     expect((await guest.postJson("/login/passkey", key.login(login.challenge, ORIGIN))).status).toBe(401);
@@ -241,7 +241,7 @@ describe("order pages", () => {
 
   it("say when the VAT rate was not read, and hide VAT where there is none", async () => {
     const france = world.order([one("DOOR-S-EU")], { vat: true, country: "FR" });
-    expect((await visitor.get(`/orders/${france.id}`)).text).toContain("VAT rate not read yet");
+    expect((await visitor.get(`/orders/${france.id}`)).text).toContain("VAT rate not known yet");
     const states = world.order([one("DOOR-S-EU")], { store: "us" });
     const { text } = await visitor.get(`/orders/${states.id}`);
     expect(text).toContain("Prices taxes excluded");
@@ -317,7 +317,7 @@ describe("order pages", () => {
     world.store.refuse = { status: 429 };
     world.clock.advance(20 * MINUTE);
     await world.next();
-    expect((await visitor.get("/")).text).toContain("Last check not complete");
+    expect((await visitor.get("/")).text).toContain("The store refused the last check");
   });
 
   it("reload by themselves, quickly while the store is being read", async () => {
@@ -328,7 +328,7 @@ describe("order pages", () => {
     const other = new Visitor(reading).signedIn();
     reading.watcher.isChecking = () => true;
     const waiting = await other.get(`/orders/${id}/add`);
-    expect(waiting.text).toContain("The first read of a store takes about half a minute");
+    expect(waiting.text).toContain("The first check of a store takes about half a minute");
     expect(waiting.body).toContain('data-reload-after="4000"');
   });
 });
@@ -357,7 +357,7 @@ describe("item pages", () => {
     expect(text).toContain("Link of another store, United Kingdom");
     expect(text).toContain("Not found in the catalogue");
     expect(body).toContain('<option value="EYE-T-B">');
-    expect((await visitor.post(`/orders/${id}/paste`, { list: "nope" })).text).not.toContain("Add to the order");
+    expect((await visitor.post(`/orders/${id}/paste`, { list: "nope" })).text).not.toContain("Add to order");
     await visitor.post(`/orders/${id}/items`, { sku: ["DOOR-S-EU", "EYE-T-B"], quantity: ["2", "1"] });
     expect(world.orders.get(id).items.map(({ quantity, choices }) => [quantity, choices[0]?.sku])).toEqual([[2, "DOOR-S-EU"], [1, "EYE-T-B"]]);
     await visitor.post(`/orders/${id}/items`, { sku: ["GATE-ONE-EU", "EYE-T-B"], quantity: ["2", "x"] });
@@ -412,7 +412,7 @@ describe("share page", () => {
     const gross = await visitor.post(`/orders/${id}/share`, { prices: "gross", locale: "en" });
     expect(gross.text).toContain("https://eu.store.ui.com/eu/en/checkout/cart-1");
     expect(gross.text).toContain("Door Sensor: €42.70");
-    expect(gross.text).toContain("where the store holds the items");
+    expect(gross.text).toContain("items held about seven minutes");
     const italian = await visitor.post(`/orders/${id}/share`, { prices: "none", locale: "it" });
     expect(italian.text).toContain("Carrello già pronto");
     expect(italian.text).not.toContain("€");
@@ -453,7 +453,7 @@ describe("settings page", () => {
     expect((await visitor.get("/settings")).text).toContain("No destinations");
     expect(await add("Phone", "not an address")).toContain("Not an Apprise address");
     expect(await add("", "json://host/token-one")).toContain("The name is missing or too long");
-    expect(await add("Phone", "strange://host/token-one")).toContain("Apprise refused the address: Apprise does not recognise this address");
+    expect(await add("Phone", "strange://host/token-one")).toContain("Apprise refused the address");
     const added = await visitor.follow(await visitor.post("/settings/destinations", { name: "Phone", url: "json://host/token-one" }));
     expect(added.text).toContain("Phone json://***");
     expect(added.body).not.toContain("token-one");
@@ -466,6 +466,13 @@ describe("settings page", () => {
     world.outbox.add([id], { title: "t", body: "b" });
     await world.outbox.deliver();
     expect((await visitor.get("/settings")).text).toContain("Messages waiting: 1, connection refused");
+    world.notifier.isSilent = true;
+    expect((await visitor.follow(await visitor.post(`/settings/destinations/${id}/test`))).text).toContain("Test message not sent: Apprise gave no reason");
+    expect(await add("Mail", "json://host/token-three")).toContain("Apprise gave no reason");
+    expect(world.lines.filter((line) => line.includes("exit code 3"))).toHaveLength(2);
+    world.clock.advance(MINUTE);
+    await world.outbox.deliver();
+    expect((await visitor.get("/settings")).text).toContain("Messages waiting: 1, Apprise gave no reason");
     await visitor.post(`/settings/destinations/${id}/delete`);
     expect(world.destinations.list()).toEqual([]);
     expect((await visitor.follow(await visitor.post(`/settings/destinations/${id}/test`))).text).toContain("It no longer exists");
@@ -530,6 +537,7 @@ describe("both languages", () => {
 
   it("join parts as one sentence", () => {
     expect(sentence("sold out", null, "", "Optional")).toBe("Sold out, optional");
+    expect(sentence("available", "US$179.00", "In the order")).toBe("Available, US$179.00, in the order");
     expect(sentence()).toBe("");
     expect(visibleText("<p>a &amp; b</p><script>x</script>")).toBe("a & b");
   });

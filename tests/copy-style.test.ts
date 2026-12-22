@@ -25,6 +25,37 @@ function problemsIn(root: unknown, persons: RegExp): string[] {
   ]);
 }
 
+const web = fileURLToPath(new URL("../src/web", import.meta.url));
+const files = readdirSync(web, { recursive: true, encoding: "utf8" }).filter((path) => /\.tsx?$/.test(path));
+const source = files.map((path) => readFileSync(join(web, path), "utf8")).join("\n");
+const ALIASES: Readonly<Record<string, string>> = { settings: "text" };
+
+function isUsed(path: string): boolean {
+  const [section = "", name = ""] = path.split(".").slice(-2);
+  const holders = [section, ALIASES[section]].filter(Boolean).join("|");
+  return new RegExp(`\\b(${holders})\\.${name}\\b|\\{[^{}]*\\b${name}\\b[^{}]*\\} = [\\w.()"]*\\b${section};`).test(source);
+}
+
+const MOST_WORDS = { button: 3, label: 6, hint: 12 };
+const SHOWN_AS: Readonly<Record<string, RegExp>> = {
+  button: /<(?:Button|LinkButton|Confirm|StateButton)\b[^>]*?\blabel=\{([\w.]+)\}/g,
+  label: /<(?:Field|Check)\b[^>]*?\blabel=\{([\w.]+)\}/g,
+  hint: /<(?:Field|SettingsSection|Confirm)\b[^>]*?\bhint=\{([\w.]+)(?:\([^)]*\))?\}/g,
+};
+
+function textsShownAs(kind: string): string[] {
+  const names = [...source.matchAll(SHOWN_AS[kind] ?? /$^/g)].flatMap(([, name = ""]) => (name.includes(".") ? [name.split(".").slice(-2).join(".")] : []));
+  return [...new Set(names)].map((name) => name.replace(/^text\./, "settings."));
+}
+
+function pathsEndingWith(root: unknown, name: string): [string, string][] {
+  return textsIn(root).filter(([path]) => path === name || path.endsWith(`.${name}`));
+}
+
+function wordsIn(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
 describe("copy style", () => {
   it.each(LOCALES)("follows docs/UI-COPY.md, in %s", (locale) => {
     expect(problemsIn(copyFor(locale), PERSONS[locale])).toEqual([]);
@@ -41,12 +72,18 @@ describe("copy style", () => {
     expect(found).toEqual(["a: exclamation mark", "b: emoji", "c: ellipsis", "d: speaks to someone", "e: trailing full stop"]);
   });
 
+  it.each(LOCALES)("keeps buttons, labels and hints short, in %s", (locale) => {
+    const found = Object.entries(MOST_WORDS).flatMap(([kind, limit]) =>
+      textsShownAs(kind).flatMap((name) => pathsEndingWith(copyFor(locale).ui, name).flatMap(([path, text]) => (wordsIn(text) > limit ? [`${kind} ${path}: ${text}`] : []))),
+    );
+    expect(found).toEqual([]);
+    expect(textsShownAs("button")).toContain("access.withPasskey");
+  });
+
   it("has no interface text that nothing uses", () => {
-    const web = fileURLToPath(new URL("../src/web", import.meta.url));
-    const files = readdirSync(web, { recursive: true, encoding: "utf8" }).filter((path) => /\.tsx?$/.test(path));
-    const source = files.map((path) => readFileSync(join(web, path), "utf8")).join("\n");
-    const byCode = /^ui\.(errors\.(missing|notOpen|notPurchased|alreadyOpen|tooManyItems|noFrozenPrices|notJson|notExport|name|address|refused|taken|length|exists|wrong)|theme\.|orders\.(states|empty)\.|order\.legend\.|form\.alertKinds\.|share\.priceChoices\.|timeline\.(available|missing|unknown)|nav\.)/;
-    const unused = textsIn(copyFor("en").ui, "ui").map(([path]) => path).filter((path) => !byCode.test(path) && !new RegExp(`\\b${path.split(".").at(-1) ?? ""}\\b`).test(source));
+    const byCode = /^ui\.(errors\.(missing|notOpen|notPurchased|alreadyOpen|tooManyItems|noFrozenPrices|notJson|notExport|name|address|refused|silent|taken|length|exists|wrong)|theme\.|store\.problems\.|orders\.(states|empty)\.|order\.legend\.|form\.alertKinds\.|share\.priceChoices\.|timeline\.(available|missing|unknown)|nav\.)/;
+    const unused = textsIn(copyFor("en").ui, "ui").flatMap(([path]) => (byCode.test(path) || isUsed(path) ? [] : [path]));
     expect(unused).toEqual([]);
+    expect(isUsed("ui.add.optional")).toBe(false);
   });
 });

@@ -19,7 +19,7 @@ describe.skipIf(!python)("the real Apprise", () => {
 
   it("recognises addresses without sending anything", async () => {
     expect(await apprise.check("json://127.0.0.1:9/abc")).toEqual({ ok: true });
-    expect(await apprise.check("nonsense://x")).toEqual({ ok: false, error: "Apprise does not recognise this address" });
+    expect(await apprise.check("nonsense://x")).toEqual({ ok: false, kind: "refused", error: "Apprise does not recognise this address" });
   });
 
   it("delivers once a message held back while the receiver was off", async () => {

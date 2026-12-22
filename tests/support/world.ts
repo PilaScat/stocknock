@@ -8,16 +8,21 @@ import type { RoundReport } from "../../src/store/sync.js";
 import { FakeClock } from "./fake-clock.js";
 import { FakeStore } from "./fake-store.js";
 
+const NO_ANSWER: SendResult = { ok: false, kind: "silent", error: "Apprise did not answer: exit code 3" };
+
 export class FakeNotifier implements Notifier {
   readonly sent: (Notification & { url: string })[] = [];
   failing = false;
+  isSilent = false;
 
   check(url: string): Promise<SendResult> {
-    return Promise.resolve(url.startsWith("json://") ? { ok: true } : { ok: false, error: "Apprise does not recognise this address" });
+    if (this.isSilent) return Promise.resolve(NO_ANSWER);
+    return Promise.resolve(url.startsWith("json://") ? { ok: true } : { ok: false, kind: "refused", error: "Apprise does not recognise this address" });
   }
 
   send(url: string, { title, body }: Notification): Promise<SendResult> {
-    if (this.failing) return Promise.resolve({ ok: false, error: "connection refused" });
+    if (this.isSilent) return Promise.resolve(NO_ANSWER);
+    if (this.failing) return Promise.resolve({ ok: false, kind: "refused", error: "connection refused" });
     this.sent.push({ url, title, body });
     return Promise.resolve({ ok: true });
   }

@@ -1,4 +1,5 @@
 import { countryName } from "../../i18n/index.js";
+import { MAX_NAME } from "../../orders/model.js";
 import { REGIONS, STORE_IDS, type StoreId } from "../../store/regions.js";
 import { Check, Field, inputClass } from "../components.js";
 import { textOf } from "../http.js";
@@ -28,7 +29,7 @@ export function OrderFields({ values, storeIsFixed, view }: { values: OrderFormV
   return (
     <>
       <Field id="name" label={form.name}>
-        <input id="name" name="name" value={values.name} required maxlength={120} autocomplete="off" class={inputClass} />
+        <input id="name" name="name" value={values.name} required maxlength={MAX_NAME} autocomplete="off" class={inputClass} />
       </Field>
       <Field id="store" label={form.store} hint={storeIsFixed ? form.storeFixed : undefined}>
         <select id="store" name="store" disabled={storeIsFixed} class={inputClass} data-store-select>

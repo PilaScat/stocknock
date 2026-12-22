@@ -3,8 +3,11 @@ import type { Child } from "hono/jsx";
 import { MINUTE } from "../../clock.js";
 import { LOCALES, LOCALE_NAMES, copyFor } from "../../i18n/index.js";
 import type { Services } from "../../services.js";
+import { MAX_INTERVAL_MINUTES } from "../../settings.js";
 import { MIN_INTERVAL_MS } from "../../store/schedule.js";
+import { MAX_PASSKEY_NAME } from "../../access/passkeys.js";
 import { MAX_PASSWORD } from "../../access/passwords.js";
+import { DestinationError, MAX_ADDRESS, MAX_DESTINATION_NAME } from "../../notify/destinations.js";
 import { Button, Confirm, Field, LinkButton, PageHead, Panel, boxClass, inputClass, linkClass } from "../components.js";
 import { attempt, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
 import { cx, date, type View } from "../view.js";
@@ -35,7 +38,7 @@ function Checks({ services, view }: { services: Services; view: View }) {
     <SettingsSection title={text.checks}>
       <form method="post" action="/settings" class="flex flex-col items-start gap-5">
         <Field id="interval" label={text.interval} hint={text.intervalHint(MIN_MINUTES)}>
-          <input id="interval" name="interval" type="number" min={MIN_MINUTES} max={1440} step={1} required inputmode="numeric" value={String(intervalMinutes)} class={cx(boxClass, "w-28 tabular-nums")} />
+          <input id="interval" name="interval" type="number" min={MIN_MINUTES} max={MAX_INTERVAL_MINUTES} step={1} required inputmode="numeric" value={String(intervalMinutes)} class={cx(boxClass, "w-28 tabular-nums")} />
         </Field>
         <Field id="language" label={text.language}>
           <select id="language" name="language" class={cx(boxClass, "w-56")}>
@@ -53,7 +56,7 @@ function Checks({ services, view }: { services: Services; view: View }) {
 }
 
 function DestinationsSection({ services, view }: { services: Services; view: View }) {
-  const { settings: text, actions } = view.copy.ui;
+  const { settings: text, actions, errors } = view.copy.ui;
   const destinations = services.destinations.list();
   const waiting = new Map(services.outbox.waiting().map((item) => [item.destinationId, item]));
   return (
@@ -80,7 +83,7 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
                 <span class="min-w-0 flex-1 basis-52">
                   <span class="block font-medium break-words">{name}</span>
                   <span class="block font-mono text-[13px] text-ink-2">{address}</span>
-                  {unsent ? <span class="block text-sm text-danger">{[text.waiting(unsent.messages), unsent.lastError].filter(Boolean).join(", ")}</span> : null}
+                  {unsent ? <span class="block text-sm text-danger">{[text.waiting(unsent.messages), unsent.lastError ?? (unsent.attempts > 0 ? errors.silent : null)].filter(Boolean).join(", ")}</span> : null}
                 </span>
                 <span class="flex items-center gap-1">
                   <form method="post" action={`/settings/destinations/${id}/test`}>
@@ -95,10 +98,10 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
       )}
       <form method="post" action="/settings/destinations" class="mt-3 grid items-start gap-4 border-t pt-6 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
         <Field id="destination-name" label={text.destinationName}>
-          <input id="destination-name" name="name" required maxlength={60} autocomplete="off" class={inputClass} />
+          <input id="destination-name" name="name" required maxlength={MAX_DESTINATION_NAME} autocomplete="off" class={inputClass} />
         </Field>
         <Field id="destination-url" label={text.address}>
-          <input id="destination-url" name="url" required maxlength={2000} autocomplete="off" spellcheck={false} class={cx(inputClass, "font-mono text-[13px]")} />
+          <input id="destination-url" name="url" required maxlength={MAX_ADDRESS} autocomplete="off" spellcheck={false} class={cx(inputClass, "font-mono text-[13px]")} />
         </Field>
         <div class="sm:col-span-2">
           <Button icon="plus" label={text.addDestination} />
@@ -136,7 +139,7 @@ function AccessSection({ services, view }: { services: Services; view: View }) {
       </p>
       <form data-passkey-area data-passkey-form data-failure={errors.passkey} hidden class="mt-3 flex flex-wrap items-end gap-2">
         <Field id="passkey-name" label={text.passkeyName} class="w-full max-w-64">
-          <input id="passkey-name" name="name" required maxlength={60} autocomplete="off" class={inputClass} />
+          <input id="passkey-name" name="name" required maxlength={MAX_PASSKEY_NAME} autocomplete="off" class={inputClass} />
         </Field>
         <Button icon="fingerprint" label={text.addPasskey} />
         <p data-passkey-problem role="alert" hidden class="w-full text-sm text-danger"></p>
@@ -201,7 +204,7 @@ function settingsPage(c: Ctx, services: Services) {
 }
 
 export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: boolean): void {
-  const { settings, destinations, passkeys, access, lockout } = services;
+  const { settings, destinations, passkeys, access, lockout, log } = services;
 
   app.get("/settings", (c) => settingsPage(c, services));
 
@@ -217,7 +220,10 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
   app.post("/settings/destinations", async (c) => {
     const form = await c.req.formData();
     return attempt(c, "/settings", async () => {
-      await destinations.add({ name: textOf(form, "name"), url: textOf(form, "url") });
+      await destinations.add({ name: textOf(form, "name"), url: textOf(form, "url") }).catch((error: unknown) => {
+        if (error instanceof DestinationError && error.code === "silent") log.warn("destination not checked", { error });
+        throw error;
+      });
       setFlash(c, c.get("view").copy.ui.notices.saved);
     });
   });
@@ -228,8 +234,9 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
       const id = numberParam(c, "id");
       const result = await destinations.sendTest(id, locale);
       const name = destinations.list().find((destination) => destination.id === id)?.name ?? "";
-      if (result.ok) setFlash(c, copy.ui.settings.tested(name));
-      else setFlash(c, `${copy.ui.errors.notSent}: ${result.error}`, "danger");
+      if (result.ok) return setFlash(c, copy.ui.settings.tested(name));
+      log.warn("test message not sent", { error: result.error });
+      setFlash(c, `${copy.ui.errors.notSent}: ${result.kind === "silent" ? copy.ui.errors.silent : result.error}`, "danger");
     }),
   );
 

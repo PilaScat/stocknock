@@ -9,16 +9,19 @@ export interface Destination {
   address: string;
 }
 
+export const MAX_DESTINATION_NAME = 60;
+export const MAX_ADDRESS = 2_000;
+
 const destinationInput = z.object({
-  name: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(MAX_DESTINATION_NAME),
   url: z
     .string()
     .trim()
-    .max(2_000)
+    .max(MAX_ADDRESS)
     .regex(/^[a-z][a-z0-9+.-]*:\/\/\S+$/i, "Not an Apprise address"),
 });
 
-export type DestinationErrorCode = "missing" | "name" | "address" | "refused" | "taken";
+export type DestinationErrorCode = "missing" | "name" | "address" | "refused" | "silent" | "taken";
 
 export class DestinationError extends Error {
   override readonly name = "DestinationError";
@@ -26,7 +29,6 @@ export class DestinationError extends Error {
   constructor(
     readonly code: DestinationErrorCode,
     message: string,
-    readonly detail: string | null = null,
   ) {
     super(message);
   }
@@ -63,7 +65,7 @@ export class Destinations {
     }
     const { name, url } = parsed.data;
     const check = await this.#notifier.check(url);
-    if (!check.ok) throw new DestinationError("refused", check.error, check.error);
+    if (!check.ok) throw new DestinationError(check.kind, check.error);
     if (this.#rows().some((row) => row.name === name)) throw new DestinationError("taken", `There is already a destination called ${name}`);
     return Number(this.#db.prepare("INSERT INTO destinations (name, url) VALUES (?, ?)").run(name, url).lastInsertRowid);
   }

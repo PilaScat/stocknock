@@ -7,7 +7,7 @@ export interface Notification {
   body: string;
 }
 
-export type SendResult = { ok: true } | { ok: false; error: string };
+export type SendResult = { ok: true } | { ok: false; kind: "refused" | "silent"; error: string };
 
 export interface Notifier {
   check(url: string): Promise<SendResult>;
@@ -56,9 +56,11 @@ export class Apprise implements Notifier {
   async #ask(url: string, request: Record<string, string>): Promise<SendResult> {
     try {
       const answer = answerSchema.parse(JSON.parse(await this.#run(JSON.stringify(request))));
-      return answer.ok ? { ok: true } : { ok: false, error: redact(answer.error ?? "Apprise did not say why", secretsIn(url)) };
+      if (answer.ok) return { ok: true };
+      if (answer.error === null) return { ok: false, kind: "silent", error: "Apprise did not say why" };
+      return { ok: false, kind: "refused", error: redact(answer.error, secretsIn(url)) };
     } catch (error) {
-      return { ok: false, error: `Apprise did not answer: ${redact(error instanceof Error ? error.message : "unknown error", secretsIn(url))}` };
+      return { ok: false, kind: "silent", error: `Apprise did not answer: ${redact(error instanceof Error ? error.message : "unknown error", secretsIn(url))}` };
     }
   }
 

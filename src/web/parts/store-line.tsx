@@ -8,7 +8,7 @@ const AFTER_CHECK_MS = 45_000;
 
 export function StoreLine({ store, services, view, back }: { store: StoreId; services: Services; view: View; back: string }) {
   const { ui, stores } = view.copy;
-  const { lastReadAt, lastError } = services.schedule.state(store);
+  const { lastReadAt, problem } = services.schedule.state(store);
   const isChecking = services.watcher.isChecking(store);
   const nextAt = services.schedule.nextAt(store, "timer");
   const parts = [
@@ -26,7 +26,7 @@ export function StoreLine({ store, services, view, back }: { store: StoreId; ser
       ) : (
         <>
           <span>{parts.join(", ")}</span>
-          {lastError ? <span class="text-danger">{ui.store.problem(lastError)}</span> : null}
+          {problem ? <span class="text-danger">{ui.store.problems[problem]}</span> : null}
           <form method="post" action={`/stores/${store}/check`} class="max-sm:-ml-2">
             <input type="hidden" name="back" value={back} />
             <Button look="quiet" icon="refreshCw" label={ui.actions.checkNow} class="h-8" />

@@ -98,7 +98,8 @@ export function page(c: Ctx, { title, section = null, reloadAfterMs, flash, stat
 export function problemText(error: unknown, { ui }: Copy): string | null {
   if (error instanceof ZodError) return ui.errors.invalid;
   if (error instanceof AccessError) return ui.errors[error.code];
-  if (!(error instanceof OrderError) && !(error instanceof DestinationError)) return null;
+  if (error instanceof DestinationError) return ui.errors[error.code];
+  if (!(error instanceof OrderError)) return null;
   const text = ui.errors[error.code];
   return error.detail === null ? text : `${text}: ${error.detail}`;
 }

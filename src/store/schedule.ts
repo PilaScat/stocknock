@@ -9,6 +9,7 @@ export const MAX_WAIT_MS = DAY;
 const JITTER = 0.1;
 
 export type RoundReason = "timer" | "manual";
+export type StoreProblem = "refused" | "unreachable" | "unread";
 export type Claim = { granted: true } | { granted: false; at: number };
 
 export interface StoreState {
@@ -19,6 +20,7 @@ export interface StoreState {
   refusals: number;
   lastReadAt: number | null;
   lastError: string | null;
+  problem: StoreProblem | null;
   catalogReadAt: number | null;
 }
 
@@ -30,6 +32,7 @@ interface StateRow {
   refusals: number;
   last_read_at: number | null;
   last_error: string | null;
+  problem: StoreProblem | null;
   catalog_read_at: number | null;
 }
 
@@ -59,6 +62,7 @@ export class RoundSchedule {
       refusals: row.refusals,
       lastReadAt: row.last_read_at,
       lastError: row.last_error,
+      problem: row.problem,
       catalogReadAt: row.catalog_read_at,
     };
   }
@@ -86,23 +90,24 @@ export class RoundSchedule {
     return { granted: true };
   }
 
-  succeeded(store: StoreId, { problem, pages }: { problem: string | null; pages: number }): void {
-    const lastReadAt = problem === null && pages > 0 ? this.#clock.now() : null;
+  succeeded(store: StoreId, { unread, pages }: { unread: string | null; pages: number }): void {
+    const lastReadAt = unread === null && pages > 0 ? this.#clock.now() : null;
     this.#db
-      .prepare("UPDATE store_state SET refusals = 0, last_error = ?, last_read_at = coalesce(?, last_read_at) WHERE store = ?")
-      .run(problem, lastReadAt, store);
+      .prepare("UPDATE store_state SET refusals = 0, last_error = ?, problem = ?, last_read_at = coalesce(?, last_read_at) WHERE store = ?")
+      .run(unread, unread === null ? null : "unread", lastReadAt, store);
   }
 
   unreachable(store: StoreId, message: string): void {
-    this.#db.prepare("UPDATE store_state SET last_error = ? WHERE store = ?").run(message, store);
+    this.#db.prepare("UPDATE store_state SET last_error = ?, problem = 'unreachable' WHERE store = ?").run(message, store);
   }
 
   refused(store: StoreId, message: string, retryAfterMs: number | null): void {
     const refusals = this.state(store).refusals + 1;
-    const backoff = Math.min(safeInterval(this.#intervalMs()) * 2 ** refusals, MAX_BACKOFF_MS);
-    const wait = Math.min(Math.max(backoff, retryAfterMs ?? 0), MAX_WAIT_MS);
+    const interval = safeInterval(this.#intervalMs());
+    const backoff = Math.min(interval * 2 ** refusals, MAX_BACKOFF_MS);
+    const wait = Math.min(Math.max(interval, backoff, retryAfterMs ?? 0), MAX_WAIT_MS);
     this.#db
-      .prepare("UPDATE store_state SET refusals = ?, last_error = ?, next_at = ? WHERE store = ?")
+      .prepare("UPDATE store_state SET refusals = ?, last_error = ?, problem = 'refused', next_at = ? WHERE store = ?")
       .run(refusals, message, this.#clock.now() + wait, store);
   }
 

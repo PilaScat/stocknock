@@ -71,7 +71,7 @@ export class Outbox {
     for (let message = this.#next(destinationId); message !== null; message = this.#next(destinationId)) {
       const result = await notifier.send(destinations.url(destinationId), message);
       if (!result.ok) {
-        this.#postpone(message, result.error);
+        this.#postpone(message, result.kind === "silent" ? null : result.error);
         log.warn("message not sent", { destinationId, attempts: message.attempts + 1, error: result.error });
         return;
       }
@@ -86,7 +86,7 @@ export class Outbox {
     return { id: Number(row.id), title: String(row.title), body: String(row.body), attempts: Number(row.attempts) };
   }
 
-  #postpone({ id, attempts }: Message, error: string): void {
+  #postpone({ id, attempts }: Message, error: string | null): void {
     const wait = Math.min(MINUTE * 2 ** attempts, LONGEST_WAIT_MS);
     this.#options.db
       .prepare("UPDATE outbox SET attempts = attempts + 1, next_at = ?, last_error = ? WHERE id = ?")

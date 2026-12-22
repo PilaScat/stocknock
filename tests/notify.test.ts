@@ -22,12 +22,12 @@ describe("Apprise process", () => {
   it("gives the address only through stdin", async () => {
     const echo = standIn("echo", `console.log(JSON.stringify({ ok: process.argv.length === 2 && request.body === "è", error: null }));`);
     expect(await echo.send(url, { title: "t", body: "è" })).toEqual({ ok: true });
-    expect(await echo.check(url)).toMatchObject({ ok: false, error: "Apprise did not say why" });
+    expect(await echo.check(url)).toMatchObject({ ok: false, kind: "silent", error: "Apprise did not say why" });
   });
 
   it("hides the token in what Apprise answers", async () => {
     const leaky = standIn("leaky", `console.log(JSON.stringify({ ok: false, error: "no route to AbCdEfGhIjKl for @channel at " + request.url }));`);
-    expect(await leaky.check(url)).toEqual({ ok: false, error: "no route to *** for *** at ***" });
+    expect(await leaky.check(url)).toEqual({ ok: false, kind: "refused", error: "no route to *** for *** at ***" });
   });
 
   it("reports a process that dies, talks nonsense, hangs or does not exist", async () => {
@@ -103,7 +103,7 @@ describe("destinations and outbox", () => {
       { url: "json://phone-token.test/abcdef", title: "Stocknock: messaggio di prova", body: "Gli avvisi degli ordini arrivano qui" },
     ]);
     world.notifier.failing = true;
-    expect(await world.destinations.sendTest(phone, "en")).toEqual({ ok: false, error: "connection refused" });
+    expect(await world.destinations.sendTest(phone, "en")).toEqual({ ok: false, kind: "refused", error: "connection refused" });
     expect(world.outbox.waiting()).toEqual([]);
     expect(() => world.destinations.sendTest(99, "en")).toThrow("No destination 99");
   });

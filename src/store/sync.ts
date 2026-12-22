@@ -19,7 +19,7 @@ interface Tally {
   unchanged: number;
   unread: PagePath[];
   gone: Set<PagePath>;
-  problem: string | null;
+  error: string | null;
 }
 
 export interface StoreSyncOptions {
@@ -48,7 +48,7 @@ export class StoreSync {
   async round(store: StoreId, tracked: readonly string[], reason: RoundReason): Promise<RoundReport> {
     const claim = this.#schedule.claim(store, reason);
     if (!claim.granted) return { outcome: "waiting", at: claim.at };
-    const tally: Tally = { fresh: 0, unchanged: 0, unread: [], gone: new Set(), problem: null };
+    const tally: Tally = { fresh: 0, unchanged: 0, unread: [], gone: new Set(), error: null };
     try {
       const isFull = await this.#readCategories(store, tracked, tally);
       await this.#readLostProducts(store, tracked, tally, isFull);
@@ -56,8 +56,8 @@ export class StoreSync {
       if (!(error instanceof StoreError)) throw error;
       return this.#stopped(store, error);
     }
-    const { fresh, unchanged, unread, problem } = tally;
-    this.#schedule.succeeded(store, { problem, pages: fresh + unchanged });
+    const { fresh, unchanged, unread, error } = tally;
+    this.#schedule.succeeded(store, { unread: error, pages: fresh + unchanged });
     this.#log.info("round read", { store, reason, fresh, unchanged, unread });
     return unread.length === 0 ? { outcome: "read", fresh, unchanged } : { outcome: "partial", fresh, unchanged, unread };
   }
@@ -116,7 +116,7 @@ export class StoreSync {
         return;
       }
       tally.unread.push(path);
-      tally.problem = `${path}: ${error.message}`;
+      tally.error = `${path}: ${error.message}`;
     }
   }
 
