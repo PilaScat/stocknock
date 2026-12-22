@@ -7,9 +7,13 @@
 <p align="center"><a href="README.it.md">Italiano</a></p>
 
 <p align="center">
+  <a href="https://github.com/PilaScat/stocknock/releases/latest"><img src="https://img.shields.io/github/v/release/PilaScat/stocknock" alt="Version"></a>
   <a href="https://github.com/PilaScat/stocknock/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PilaScat/stocknock/ci.yml" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/PilaScat/stocknock" alt="License"></a>
   <a href="https://github.com/PilaScat/stocknock/commits/main"><img src="https://img.shields.io/github/last-commit/PilaScat/stocknock" alt="Last commit"></a>
+  <br>
+  <a href="https://github.com/PilaScat/stocknock/pkgs/container/stocknock"><img src="https://ghcr-badge.egpl.dev/pilascat/stocknock/size" alt="Image size"></a>
+  <a href="https://github.com/PilaScat/stocknock/pkgs/container/stocknock"><img src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ED?logo=docker&amp;logoColor=white" alt="Platforms"></a>
   <a href="https://github.com/sponsors/PilaScat"><img src="https://img.shields.io/badge/sponsor-GitHub-ea4aaa?logo=githubsponsors" alt="Sponsor"></a>
 </p>
 
@@ -44,17 +48,9 @@ Not affiliated with, endorsed by or sponsored by Ubiquiti Inc.
 - Tailwind v4, compiled at build time
 - SQLite, the one inside Node
 - Apprise 2.4 to send the alerts, with its own Python inside the image
-- image for amd64 and arm64, about 224 MB, user 99:100, compatible with `--read-only`; about 64 MiB of RAM at rest (`docker stats`, measured on 22/12/2026)
+- image `ghcr.io/pilascat/stocknock` for amd64 and arm64, about 224 MB, user 99:100, compatible with `--read-only`; about 64 MiB of RAM at rest (`docker stats`, measured on 22/12/2026)
 
 ## Quick start
-
-There is no release yet, so for now the image is built from this repository:
-
-```sh
-git clone https://github.com/PilaScat/stocknock.git
-cd stocknock
-docker build -t ghcr.io/pilascat/stocknock:latest .
-```
 
 ### With Docker
 
@@ -74,11 +70,15 @@ docker run -d --name stocknock \
 
 ### With Docker Compose
 
-[docker-compose.yml](docker-compose.yml) has the same options, with the data in `./data`. If `id` does not give 1000, change `PUID` and `PGID` before starting.
+[docker-compose.yml](docker-compose.yml) has the same options, with the data in `./data`:
 
 ```sh
+mkdir stocknock && cd stocknock
+wget https://raw.githubusercontent.com/PilaScat/stocknock/main/docker-compose.yml
 docker compose up -d
 ```
+
+If `id` does not give 1000, change `PUID` and `PGID` in the file before starting.
 
 ### First steps
 
@@ -110,6 +110,7 @@ Other commands:
 
 - `npm run test:browser` tries the pages in Edge or Chrome, with an invented store; `BROWSER_PATH` gives another path.
 - `npm run test:live` reads the four real stores.
+- `npm run images` makes the images of this page again, with invented orders.
 - `sh scripts/smoke.sh` tries the container ([what it checks](docs/operations.md#smoke-test)).
 
 ## Release and deploy
