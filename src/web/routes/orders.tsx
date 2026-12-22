@@ -8,20 +8,12 @@ import { Button, Field, LinkButton, PageHead, Panel } from "../components.js";
 import { attempt, background, page, problemText, setFlash, textOf, type Ctx, type Env } from "../http.js";
 import { OrderFields, readOrderForm, type OrderFormValues } from "../parts/order-fields.js";
 import { PortRow } from "../parts/port.js";
+import { stateLine } from "../parts/state-line.js";
 import { StoreLine, reloadDelay } from "../parts/store-line.js";
-import { cx, date, day, moment, money, sentence, type View } from "../view.js";
+import { cx, moment, money, type View } from "../view.js";
 
 const EMPTY_FORM: OrderFormValues = { name: "", store: "eu", vat: true, country: null };
 const BACK_PAGE = /^\/(orders\/\d+(\/add)?)?$/;
-
-function stateLine(order: Order, { ready, available, lines }: OrderSummary, view: View): string {
-  const { orders } = view.copy.ui;
-  if (lines.length === 0) return orders.noItems;
-  if (order.purchase !== null) return sentence(orders.boughtOn(date(view, order.purchase.at)));
-  if (ready === true) return orders.ready;
-  const next = lines.flatMap(({ restockOn }) => restockOn ?? []).sort()[0];
-  return [orders.available(available, lines.length), ...(next === undefined ? [] : [orders.nextReturn(day(view, next))])].join(", ");
-}
 
 function RackRow({ order, summary, view }: { order: Order; summary: OrderSummary; view: View }) {
   const { totals, currency, ready } = summary;
@@ -153,7 +145,7 @@ export function backPage(form: FormData): string {
 export function ordersRoutes(app: Hono<Env>, services: Services): void {
   app.get("/", (c) => ordersPage(c, services, ORDER_STATES.find((state) => state === c.req.query("state")) ?? "open"));
 
-  app.get("/orders/new", (c) => newOrderPage(c, EMPTY_FORM, null));
+  app.get("/orders/new", (c) => newOrderPage(c, { ...EMPTY_FORM, country: services.settings.lastCountry() }, null));
 
   app.post("/orders/new", async (c) => {
     const { ui } = c.get("view").copy;
@@ -164,6 +156,7 @@ export function ordersRoutes(app: Hono<Env>, services: Services): void {
     if (values.vat && values.country === null) return newOrderPage(c, values, ui.errors.country);
     try {
       const order = services.orders.create(values);
+      services.settings.rememberCountry(store, order.country);
       readStoreInBackground(services, store, order.country);
       return c.redirect(`/orders/${order.id}/add`, 303);
     } catch (error) {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { MINUTE } from "./clock.js";
 import { transaction, type Database } from "./db/database.js";
 import { FALLBACK_LOCALE, LOCALES } from "./i18n/index.js";
+import { REGIONS, type StoreId } from "./store/regions.js";
 import { DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS } from "./store/schedule.js";
 
 const DAY_MINUTES = 24 * 60;
@@ -49,6 +50,15 @@ export class Settings {
     const key = randomBytes(24).toString("base64url");
     this.remember("statusKey", key);
     return key;
+  }
+
+  lastCountry(): string | null {
+    const country = this.recall("lastCountry");
+    return country !== null && REGIONS.eu.taxCountries.includes(country) ? country : null;
+  }
+
+  rememberCountry(store: StoreId, country: string | null): void {
+    if (store === "eu" && country !== null) this.remember("lastCountry", country);
   }
 
   recall(key: string): string | null {

@@ -206,6 +206,20 @@ describe("order pages", () => {
     expect(world.schedule.state("us").catalogReadAt).not.toBeNull();
   });
 
+  it("start a new order from the last country chosen in Europe", async () => {
+    const chosen = async () => /<option value="([A-Z]{2})" selected/.exec((await visitor.get("/orders/new")).body)?.[1] ?? null;
+    expect(await chosen()).toBeNull();
+    const { location } = await visitor.post("/orders/new", { name: "New", store: "eu", vat: "1", country: "IT" });
+    expect(await chosen()).toBe("IT");
+    await visitor.post("/orders/new", { name: "New", store: "uk", vat: "1" });
+    await visitor.post("/orders/new", { name: "New", store: "eu" });
+    expect(await chosen()).toBe("IT");
+    await visitor.post(location?.replace("/add", "/edit") ?? "", { name: "New", country: "FR" });
+    expect(await chosen()).toBe("FR");
+    world.settings.remember("lastCountry", "ZZ");
+    expect(await chosen()).toBeNull();
+  });
+
   it("show items, prices, VAT and the last thirty days", async () => {
     const { id } = world.order(
       [{ ...one("GATE-ONE-EU"), quantity: 2 }, { choices: [{ sku: "EYE-T-W" }, { sku: "EYE-T-B" }] }, { ...one("EYE-T-W"), optional: true }, one("GHOST"), one("PATCH-100%")],

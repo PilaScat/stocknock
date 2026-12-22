@@ -2,13 +2,13 @@ import type { Hono } from "hono";
 import type { AlertToggles, Order } from "../../orders/model.js";
 import type { Services } from "../../services.js";
 import { Button, Check, Confirm, Group, LinkButton, PageHead, Panel, linkClass } from "../components.js";
-import { attempt, numberParam, page, setFlash, textsOf, type Ctx, type Env } from "../http.js";
+import { attempt, background, numberParam, page, setFlash, textsOf, type Ctx, type Env } from "../http.js";
 import { OrderFields, readOrderForm } from "../parts/order-fields.js";
 import { OrderTable } from "../parts/order-table.js";
 import { PortPanel } from "../parts/port.js";
+import { stateLine } from "../parts/state-line.js";
 import { StoreLine, reloadDelay } from "../parts/store-line.js";
 import { Timeline } from "../parts/timeline.js";
-import { date, day, sentence, type View } from "../view.js";
 import { download } from "./orders.js";
 
 const ALERT_KINDS = ["ready", "items", "restock", "price"] as const satisfies readonly (keyof AlertToggles)[];
@@ -21,16 +21,6 @@ function StateButton({ order, action, label }: { order: Order; action: string; l
   );
 }
 
-function headline(order: Order, services: Services, view: View): string {
-  const { orders } = view.copy.ui;
-  const { lines, available, ready } = services.orders.summary(order);
-  if (order.purchase !== null) return sentence(orders.boughtOn(date(view, order.purchase.at)));
-  if (lines.length === 0) return orders.noItems;
-  if (ready === true) return orders.ready;
-  const next = lines.flatMap(({ restockOn }) => restockOn ?? []).sort()[0];
-  return [orders.available(available, lines.length), ...(next === undefined ? [] : [orders.nextReturn(day(view, next))])].join(", ");
-}
-
 function orderPage(c: Ctx, services: Services, order: Order) {
   const view = c.get("view");
   const { ui } = view.copy;
@@ -41,7 +31,7 @@ function orderPage(c: Ctx, services: Services, order: Order) {
     c,
     { title: order.name, section: "orders", reloadAfterMs: isOpen ? reloadDelay([order.store], services) : undefined },
     <>
-      <PageHead title={order.name} lead={headline(order, services, view)} back={{ href: isOpen ? "/" : `/?state=${order.state}`, label: ui.nav.orders }}>
+      <PageHead title={order.name} lead={stateLine(order, summary, view)} back={{ href: isOpen ? "/" : `/?state=${order.state}`, label: ui.nav.orders }}>
           {isOpen ? <LinkButton href={`/orders/${order.id}/edit`} look="quiet" icon="pencil" label={ui.order.edit} class="max-sm:order-last" /> : null}
           {isOpen && hasItems ? <LinkButton href={`/orders/${order.id}/add`} icon="plus" label={ui.order.addItems} /> : null}
           {hasItems ? <LinkButton href={`/orders/${order.id}/share`} look="primary" icon="share" label={ui.order.share} class="max-sm:order-first" /> : null}
@@ -133,7 +123,8 @@ export function orderRoutes(app: Hono<Env>, services: Services): void {
       const alerts = { ready: wanted.has("ready"), items: wanted.has("items"), restock: wanted.has("restock"), price: wanted.has("price") };
       orders.update(id, { ...values, alerts });
       orders.setDestinations(id, destinations.filter((destination) => known.has(destination)));
-      if (values.country !== null) services.tax.refresh(store, values.country).catch((error: unknown) => services.log.error("tax rate not read", { error }));
+      services.settings.rememberCountry(store, values.country);
+      if (values.country !== null) background(services, services.tax.refresh(store, values.country));
       setFlash(c, notices.saved);
       return `/orders/${id}`;
     });

@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { copyFor, LOCALES } from "../src/i18n/index.js";
 
@@ -40,9 +42,9 @@ describe("copy style", () => {
   });
 
   it("has no interface text that nothing uses", () => {
-    const root = new URL("../src/", import.meta.url);
-    const files = ["web/layout.tsx", "web/components.tsx", "web/http.tsx", "web/parts/order-fields.tsx", "web/parts/order-table.tsx", "web/parts/port.tsx", "web/parts/problem.tsx", "web/parts/store-line.tsx", "web/parts/timeline.tsx", "web/routes/access.tsx", "web/routes/items.tsx", "web/routes/order.tsx", "web/routes/orders.tsx", "web/routes/settings.tsx", "web/routes/share.tsx"];
-    const source = files.map((file) => readFileSync(new URL(file, root), "utf8")).join("\n");
+    const web = fileURLToPath(new URL("../src/web", import.meta.url));
+    const files = readdirSync(web, { recursive: true, encoding: "utf8" }).filter((path) => /\.tsx?$/.test(path));
+    const source = files.map((path) => readFileSync(join(web, path), "utf8")).join("\n");
     const byCode = /^ui\.(errors\.(missing|notOpen|notPurchased|alreadyOpen|tooManyItems|noFrozenPrices|notJson|notExport|name|address|refused|taken|length|exists|wrong)|theme\.|orders\.(states|empty)\.|order\.legend\.|form\.alertKinds\.|share\.priceChoices\.|timeline\.(available|missing|unknown)|nav\.)/;
     const unused = textsIn(copyFor("en").ui, "ui").map(([path]) => path).filter((path) => !byCode.test(path) && !new RegExp(`\\b${path.split(".").at(-1) ?? ""}\\b`).test(source));
     expect(unused).toEqual([]);
