@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { Clock } from "../clock.js";
 import { transaction, type Database } from "../db/database.js";
 import type { Catalog } from "../store/catalog.js";
@@ -32,6 +32,12 @@ interface OrderRow {
   alerts: string;
   created_at: number;
   purchase: string | null;
+  part_of: number | null;
+}
+
+interface Bought {
+  item: OrderItem;
+  quantity: number;
 }
 
 export type ChangeGuard = (orderId: number, change: () => void) => void;
@@ -43,7 +49,7 @@ export interface OrdersOptions {
   clock: Clock;
 }
 
-export type OrderErrorCode = "missing" | "notOpen" | "notPurchased" | "alreadyOpen" | "tooManyItems" | "noFrozenPrices" | "notJson" | "notExport";
+export type OrderErrorCode = "missing" | "notOpen" | "notPurchased" | "alreadyOpen" | "nothingBought" | "tooManyItems" | "noFrozenPrices" | "notJson" | "notExport";
 
 export class OrderError extends Error {
   override readonly name = "OrderError";
@@ -60,6 +66,8 @@ export class OrderError extends Error {
 const orderChanges = orderFields.omit({ store: true }).partial().extend({ alerts: alertsSchema.partial().optional() });
 export type OrderChanges = z.input<typeof orderChanges>;
 
+const isSameChoice = (a: OrderItem, b: OrderItem): boolean => JSON.stringify([a.optional, a.choices]) === JSON.stringify([b.optional, b.choices]);
+
 export class Orders {
   readonly #options: OrdersOptions;
   #aroundChange: ChangeGuard = (_id, change) => change();
@@ -74,6 +82,11 @@ export class Orders {
 
   list(state?: OrderState): Order[] {
     const rows = this.#db.prepare("SELECT * FROM orders WHERE state = coalesce(?, state) ORDER BY id").all(state ?? null);
+    return (rows as unknown as OrderRow[]).map((row) => this.#orderOf(row));
+  }
+
+  parts(id: number): Order[] {
+    const rows = this.#db.prepare("SELECT * FROM orders WHERE part_of = ? ORDER BY id").all(id);
     return (rows as unknown as OrderRow[]).map((row) => this.#orderOf(row));
   }
 
@@ -124,6 +137,7 @@ export class Orders {
       this.#db
         .prepare("UPDATE orders SET name = ?, vat = ?, country = ?, alerts = ? WHERE id = ?")
         .run(name, vat ? 1 : 0, country, JSON.stringify(next.alerts), id);
+      this.#db.prepare("UPDATE orders SET name = ? WHERE part_of = ?").run(name, id);
     });
   }
 
@@ -150,12 +164,18 @@ export class Orders {
     });
   }
 
-  purchase(id: number): Order {
-    return this.#edit(id, (order) => {
-      const skus = new Set(order.items.flatMap(({ choices }) => choices.map(({ sku }) => sku)));
-      const entries = [...skus].flatMap((sku) => this.#options.catalog.find(order.store, sku) ?? []);
-      this.#freeze(id, { at: this.#options.clock.now(), taxRate: this.summary(order).taxRate, entries }, "purchased");
+  purchase(id: number, quantities?: ReadonlyMap<number, number>): Order {
+    let boughtId = id;
+    this.#edit(id, (order) => {
+      const bought = order.items.map((item): Bought => {
+        const quantity = quantities === undefined ? item.quantity : (quantities.get(item.id) ?? 0);
+        return { item, quantity: z.number().int().min(0).max(item.quantity).parse(quantity) };
+      });
+      if (bought.every(({ quantity }) => quantity === 0)) throw new OrderError("nothingBought", "No item was bought");
+      if (bought.some(({ item, quantity }) => quantity < item.quantity)) boughtId = this.#takeOut(id, bought);
+      this.#freeze(boughtId, this.#pricesOf(this.get(boughtId)), "purchased");
     });
+    return this.get(boughtId);
   }
 
   archive(id: number): Order {
@@ -169,11 +189,19 @@ export class Orders {
 
   reopen(id: number): Order {
     return transaction(this.#db, () => {
-      if (this.get(id).state === "open") throw new OrderError("alreadyOpen", "The order is already open");
-      this.#db.prepare("UPDATE orders SET state = 'open', purchase = NULL, snapshot = NULL WHERE id = ?").run(id);
+      const order = this.get(id);
+      if (order.state === "open") throw new OrderError("alreadyOpen", "The order is already open");
+      const whole = this.openWholeOf(order);
+      if (whole !== null) return this.#putBack(order, whole.id);
+      this.#db.prepare("UPDATE orders SET state = 'open', purchase = NULL, snapshot = NULL, part_of = NULL WHERE id = ?").run(id);
       this.#aroundChange(id, () => undefined);
       return this.get(id);
     });
+  }
+
+  openWholeOf({ partOf }: Order): Order | null {
+    const whole = partOf === null ? null : this.get(partOf);
+    return whole?.state === "open" ? whole : null;
   }
 
   remove(id: number): void {
@@ -183,8 +211,9 @@ export class Orders {
     });
   }
 
-  restore(id: number, purchase: Purchase, state: Exclude<OrderState, "open">): void {
+  restore(id: number, purchase: Purchase, state: Exclude<OrderState, "open">, partOf: number | null): void {
     this.#freeze(id, purchase, state);
+    this.#db.prepare("UPDATE orders SET part_of = ? WHERE id = ?").run(partOf, id);
   }
 
   destinationIds(id: number): number[] {
@@ -213,6 +242,47 @@ export class Orders {
       this.#aroundChange(id, () => change(this.get(id)));
       return this.get(id);
     });
+  }
+
+  #takeOut(id: number, bought: readonly Bought[]): number {
+    const { lastInsertRowid } = this.#db
+      .prepare("INSERT INTO orders (name, store, vat, country, alerts, created_at, part_of) SELECT name, store, vat, country, alerts, ?, id FROM orders WHERE id = ?")
+      .run(this.#options.clock.now(), id);
+    const partId = Number(lastInsertRowid);
+    this.#db.prepare("INSERT INTO order_destinations (order_id, destination_id) SELECT ?, destination_id FROM order_destinations WHERE order_id = ?").run(partId, id);
+    for (const { item, quantity } of bought) {
+      if (quantity === item.quantity) this.#moveItem(item.id, partId);
+      else if (quantity > 0) {
+        this.#addQuantity(item.id, -quantity);
+        this.#insertItem(partId, { ...item, quantity });
+      }
+    }
+    return partId;
+  }
+
+  #putBack(part: Order, wholeId: number): Order {
+    return this.#edit(wholeId, (whole) => {
+      for (const item of part.items) {
+        const same = whole.items.find((other) => isSameChoice(other, item));
+        if (same) this.#addQuantity(same.id, item.quantity);
+        else this.#moveItem(item.id, wholeId);
+      }
+      this.#db.prepare("DELETE FROM orders WHERE id = ?").run(part.id);
+    });
+  }
+
+  #moveItem(itemId: number, orderId: number): void {
+    this.#db.prepare("UPDATE order_items SET order_id = ? WHERE id = ?").run(orderId, itemId);
+  }
+
+  #addQuantity(itemId: number, pieces: number): void {
+    this.#db.prepare("UPDATE order_items SET quantity = quantity + ? WHERE id = ?").run(pieces, itemId);
+  }
+
+  #pricesOf(order: Order): Purchase {
+    const skus = new Set(order.items.flatMap(({ choices }) => choices.map(({ sku }) => sku)));
+    const entries = [...skus].flatMap((sku) => this.#options.catalog.find(order.store, sku) ?? []);
+    return { at: this.#options.clock.now(), taxRate: this.summary(order).taxRate, entries };
   }
 
   #freeze(id: number, purchase: Purchase, state: OrderState): void {
@@ -248,6 +318,7 @@ export class Orders {
       alerts: alertsSchema.parse(JSON.parse(row.alerts)),
       createdAt: row.created_at,
       purchase: row.purchase === null ? null : purchaseSchema.parse(JSON.parse(row.purchase)),
+      partOf: row.part_of,
       items: this.#itemsOf(row.id),
     };
   }

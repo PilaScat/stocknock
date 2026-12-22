@@ -82,6 +82,57 @@ describe("orders", () => {
     expect(world.orders.summary(world.orders.get(id))).toMatchObject({ ready: false, totals: { net: 9_900 } });
   });
 
+  it("is bought in several goes, and the rest goes on by itself", async () => {
+    await world.destinations.add({ name: "Phone", url: "json://phone.test" });
+    const { id, items } = world.order([{ ...one("DOOR-S-EU"), quantity: 3 }, one("EYE-T-W"), one("EYE-T-B")], ITALY);
+    const [sensors, white, black] = items.map((item) => item.id);
+    if (sensors === undefined || white === undefined || black === undefined) throw new Error("Three items expected");
+    const skus = (orderId: number) => world.orders.get(orderId).items.map(({ quantity, choices }) => `${quantity} ${choices[0]?.sku}`);
+
+    const first = world.orders.purchase(id, new Map([[sensors, 2], [black, 1]]));
+    expect(first).toMatchObject({ name: "Office", state: "purchased", partOf: id, vat: true, country: "IT" });
+    expect(skus(first.id).sort()).toEqual(["1 EYE-T-B", "2 DOOR-S-EU"]);
+    expect(skus(id)).toEqual(["1 DOOR-S-EU", "1 EYE-T-W"]);
+    expect(world.orders.get(id)).toMatchObject({ state: "open", partOf: null });
+    expect(world.orders.destinationIds(first.id)).toEqual(world.orders.destinationIds(id));
+
+    Object.assign(world.store.variant("EYE-T-W"), { status: "Available", restock: undefined });
+    await world.next();
+    expect(world.notifier.sent.map(({ title }) => title)).toEqual(["Office: everything is available"]);
+
+    world.orders.update(id, { name: "Workshop" });
+    expect(world.orders.parts(id).map(({ name }) => name)).toEqual(["Workshop"]);
+    expect(world.orders.purchase(id)).toMatchObject({ id, state: "purchased", partOf: null });
+    expect(world.orders.openWholeOf(world.orders.get(first.id))).toBeNull();
+    expect(world.orders.reopen(first.id)).toMatchObject({ id: first.id, state: "open", partOf: null });
+    expect(world.orders.parts(id)).toEqual([]);
+  });
+
+  it("takes back the items of a purchase made by mistake", () => {
+    const { id, items } = world.order([{ ...one("DOOR-S-EU"), quantity: 3 }, one("EYE-T-B"), { ...one("DOOR-S-EU"), optional: true }]);
+    const [sensors = 0, turret = 0, spare = 0] = items.map((item) => item.id);
+    const part = world.orders.purchase(id, new Map([[sensors, 1], [turret, 1], [spare, 1]]));
+    expect(world.orders.get(id).items).toEqual([{ ...items[0], quantity: 2 }]);
+    expect(world.orders.reopen(part.id)).toMatchObject({ id, state: "open", items });
+    expect(() => world.orders.get(part.id)).toThrow("No order");
+  });
+
+  it("buys no more than what is in the order, and something at least", () => {
+    const { id, items } = world.order([one("DOOR-S-EU"), one("EYE-T-B")]);
+    const buy = (quantity: number) => () => world.orders.purchase(id, new Map([[items[0]?.id ?? 0, quantity]]));
+    for (const quantity of [2, -1, 0.5, Number.NaN]) expect(buy(quantity), String(quantity)).toThrow();
+    expect(buy(0)).toThrow("No item was bought");
+    expect(world.orders.list()).toEqual([world.orders.get(id)]);
+    expect(world.orders.get(id).items).toEqual(items);
+  });
+
+  it("keeps what was bought when the rest is deleted", () => {
+    const { id, items } = world.order([one("DOOR-S-EU"), one("EYE-T-B")]);
+    const part = world.orders.purchase(id, new Map([[items[0]?.id ?? 0, 1]]));
+    world.orders.remove(id);
+    expect(world.orders.list()).toEqual([{ ...part, partOf: null }]);
+  });
+
   it("refuses what does not belong to the store or to the order", () => {
     const { id } = world.order([one("DOOR-S-EU")]);
     expect(() => world.order([], { vat: true })).toThrow("no VAT rate");
@@ -157,12 +208,15 @@ describe("export and import", () => {
     const open = world.order([{ quantity: 2, optional: true, choices: [{ sku: "EYE-T-W" }, { sku: "DOOR-S-EU", multiplier: 3 }] }], ITALY);
     world.orders.update(open.id, { name: "Shop", alerts: { price: false } });
     world.orders.purchase(world.order([one("DOOR-S-EU")]).id);
+    const split = world.order([one("DOOR-S-EU"), one("EYE-T-B")]);
+    world.orders.purchase(split.id, new Map([[split.items[0]?.id ?? 0, 1]]));
     const text = JSON.stringify(exportOrders(world.orders.list()));
     const other = createWorld();
     const report = importOrders(other.db, other.orders, other.catalog, text);
     expect(JSON.stringify(exportOrders(report.orders))).toBe(text);
-    expect(report.unknownSkus).toEqual(["EYE-T-W", "DOOR-S-EU"]);
-    expect(report.orders.map(({ state }) => state)).toEqual(["open", "purchased"]);
+    expect(report.unknownSkus).toEqual(["EYE-T-W", "DOOR-S-EU", "EYE-T-B"]);
+    expect(report.orders.map(({ state }) => state)).toEqual(["open", "purchased", "open", "purchased"]);
+    expect(report.orders.map(({ partOf }) => partOf)).toEqual([null, null, null, report.orders[2]?.id]);
   });
 
   it("imports everything or nothing, and says why", () => {
@@ -173,6 +227,10 @@ describe("export and import", () => {
     expect(load({ format: "other" })).toThrow("not a Stocknock export");
     expect(load(file(good, { ...good, name: "" }))).toThrow("orders.1.name");
     expect(load(file(good, { ...good, state: "purchased" }))).toThrow("frozen prices");
+    const bought = { ...good, state: "purchased", purchase: { at: 0, taxRate: null, entries: [] } };
+    for (const orders of [[good, { ...good, partOf: 0 }], [good, { ...bought, partOf: 1 }], [good, { ...bought, partOf: 5 }], [good, { ...bought, partOf: 0 }, { ...bought, partOf: 1 }]]) {
+      expect(load(file(...orders)), JSON.stringify(orders)).toThrow("A part must be a bought order");
+    }
     expect(world.orders.list()).toEqual([]);
     expect(load(file(good))().unknownSkus).toEqual([]);
   });

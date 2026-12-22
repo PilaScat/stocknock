@@ -52,6 +52,10 @@ export function vatOf(net: number, taxRate: number): number {
   return Math.round((net * Math.round(taxRate * TAX_PRECISION)) / TAX_PRECISION);
 }
 
+export function amountOf({ totals, taxRate }: OrderSummary, isGross: boolean): number {
+  return isGross && taxRate !== null ? totals.net + vatOf(totals.net, taxRate) : totals.net;
+}
+
 export function summarize(order: Order, source: PriceSource): OrderSummary {
   const lines = order.items.map((item) => lineOf(item, source));
   const required = lines.filter(({ optional }) => !optional);
