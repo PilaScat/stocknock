@@ -1,29 +1,165 @@
-# Stocknock
+<p align="center"><img src="assets/logo.svg" alt="" width="96"></p>
 
-Watches several orders for the UniFi store at once and tells you when everything in an order can be bought together. Work in progress: it works, but there is no image to install yet.
+<h1 align="center">Stocknock</h1>
 
-Not affiliated with Ubiquiti Inc.
+<p align="center">Watches several orders for the UniFi store at once and tells you when everything in an order can be bought together.</p>
 
-Stack: Node 24, TypeScript, SQLite, Hono, Apprise.
+<p align="center"><a href="README.it.md">Italiano</a></p>
+
+<p align="center">
+  <a href="https://github.com/PilaScat/stocknock/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PilaScat/stocknock/ci.yml" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/PilaScat/stocknock" alt="License"></a>
+  <a href="https://github.com/PilaScat/stocknock/commits/main"><img src="https://img.shields.io/github/last-commit/PilaScat/stocknock" alt="Last commit"></a>
+  <a href="https://github.com/sponsors/PilaScat"><img src="https://img.shields.io/badge/sponsor-GitHub-ea4aaa?logo=githubsponsors" alt="Sponsor"></a>
+</p>
+
+## What it does
+
+- **Several orders at once**, each with its items, quantities, optional items and accepted variants, for example three single sensors in place of a pack of three. An order is ready when every item it needs is available.
+- **Alerts** when an order is ready or no longer is, when a single item comes back or runs out, when a return date or a price changes. One message for each order at each check, on Telegram, email and the other services of [Apprise](https://github.com/caronc/apprise), or straight on the phone or computer, through its browser.
+- **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
+- **Message for the client**: items, links and total, ready to send, with a link to the cart already filled.
+- **Availability of the last 30 days**, item by item.
+- **Europe, United States, United Kingdom and Canada**, with items added from a search, from pasted links and SKUs or from a file.
+- **Gentle on the store**: few requests, never two checks of the same store within five minutes, and longer waits when the store refuses.
+- **Password and passkeys**, light and dark theme, English and Italian, a [status API](docs/api.md) with an example for Homepage. It installs as an app behind HTTPS.
+
+**How it was made.** Stocknock began as a small shell script that checked one order twice a day. It was turned into an app with the help of AI, to make it more convenient to use and to follow several orders at once.
+
+<p align="center">
+  <img src="docs/img/orders.png" width="49%" alt="Three open orders, one with everything available">
+  <img src="docs/img/order.png" width="49%" alt="An order, with a port for each item">
+  <img src="docs/img/history.png" width="49%" alt="The total of the order and the availability of the last 30 days">
+  <img src="docs/img/share.png" width="49%" alt="The message for the client, with the link to the cart">
+</p>
+
+<p align="center">Orders and products in these images are invented.</p>
+
+Not affiliated with, endorsed by or sponsored by Ubiquiti Inc.
+
+## Stack
+
+- Node 24 and TypeScript
+- Hono, with server-side JSX
+- Tailwind v4, compiled at build time
+- SQLite, the one inside Node
+- Apprise 2.4 to send the alerts, with its own Python inside the image
+- image for amd64 and arm64, about 224 MB, user 99:100, compatible with `--read-only`; about 64 MiB of RAM at rest (`docker stats`, measured on 22/12/2026)
+
+## Quick start
+
+There is no release yet, so for now the image is built from this repository:
+
+```sh
+git clone https://github.com/PilaScat/stocknock.git
+cd stocknock
+docker build -t ghcr.io/pilascat/stocknock:latest .
+```
+
+### With Docker
+
+```sh
+docker run -d --name stocknock \
+  -p 8791:8791 \
+  -v /path/to/data:/data \
+  -e PUID=1000 -e PGID=1000 \
+  -e TZ=Europe/London \
+  --read-only --tmpfs /tmp \
+  --security-opt=no-new-privileges \
+  --restart unless-stopped \
+  ghcr.io/pilascat/stocknock:latest
+```
+
+`PUID` and `PGID` are the user and the group that own the data folder (`id` shows them; on Unraid 99 and 100). At start-up the container gives them the folder and runs the app as that user, so no manual `chown` is needed.
+
+### With Docker Compose
+
+[docker-compose.yml](docker-compose.yml) has the same options, with the data in `./data`. If `id` does not give 1000, change `PUID` and `PGID` before starting.
+
+```sh
+docker compose up -d
+```
+
+### First steps
+
+1. Open `http://IP:8791` and create the password. Whoever opens the page first creates it, so do this before the app can be reached from outside.
+2. In Settings, Alert destinations, add an [Apprise address](https://github.com/caronc/apprise/wiki), for example `tgram://TOKEN/CHAT`, or press Add this device. Send test says at once whether it works.
+3. Press New order, choose store and alerts, then add the items.
+4. Optional: open the app over HTTPS. Passkeys, alerts on the device and installation as an app need it ([how](docs/operations.md#https-and-reverse-proxy)).
+
+### Local development
 
 ```sh
 npm ci
-npm test
-npm run test:browser
-npm run test:live
 npm run build
 DATA_DIR=./data node dist/server.js
 ```
 
-| Variable | Default | What it does |
+To send alerts from there, `APPRISE_PYTHON` is the path of a Python with the packages of [requirements.txt](requirements.txt).
+
+The four checks to pass before handing in:
+
+```sh
+npm test
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+Other commands:
+
+- `npm run test:browser` tries the pages in Edge or Chrome, with an invented store; `BROWSER_PATH` gives another path.
+- `npm run test:live` reads the four real stores.
+- `sh scripts/smoke.sh` tries the container ([what it checks](docs/operations.md#smoke-test)).
+
+## Release and deploy
+
+A release is an annotated tag `vYYYY.MM.N`, which starts `release.yml`: checks, scan, amd64 and arm64 images, attestation and a GitHub Release. All the steps are in [docs/operations.md](docs/operations.md).
+
+## Environment variables
+
+| Variable | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | `/data` | where the database is |
-| `PORT` | `8791` | port of the app |
-| `TZ` | the one of the system | dates and times in pages and alerts |
-| `APPRISE_PYTHON` | `python3` | a Python with Apprise 1.11, for the alerts |
-| `TRUST_PROXY` | off | `1` only when nobody can reach the port without going through the proxy |
-| `APP_VERSION` | `dev` | set by the released image; without it there is no notice of new versions |
+| `PUID` | `99` | User that owns the data folder and runs the app. |
+| `PGID` | `100` | Group that owns the data folder and runs the app. |
+| `TZ` | UTC | Time zone of the dates and times in pages and alerts. |
+| `PORT` | `8791` | Port of the app. |
+| `DATA_DIR` | `/data` | Folder of the database. |
+| `TRUST_PROXY` | empty | With `1` the address of the visitor, for the lock after five wrong passwords, is the last one of `X-Forwarded-For`. Only when nobody can reach the port without going through the proxy. |
 
-`npm run test:browser` opens the pages in Edge or Chrome, with an invented store; `BROWSER_PATH` gives another path. `npm run test:live` reads the real stores. With `APPRISE_PYTHON` it also sends a message to a receiver on this computer.
+Everything else is in Settings.
 
-Documentation: [decisions and gotchas](docs/MEMORY.md), [status API](docs/api.md), [how to write the texts](docs/UI-COPY.md).
+## Limits
+
+- The store does not say how many pieces are left: "available" does not promise the quantity.
+- A return shorter than the time between two checks can be missed. The time is 15 minutes, and 5 at least.
+- The app reads the pages of the store, which are not an official API and can change without notice. When a page cannot be read, the app says so and sends no alert.
+- The link to the cart uses an internal API of the store and can stop working. The message is then sent without it.
+- Buying stays manual.
+- Alerts on the iPhone need iOS 16.4 and the app on the Home screen.
+
+## Documentation
+
+| File | Topic |
+|---|---|
+| [docs/MEMORY.md](docs/MEMORY.md) | Decisions and pitfalls of the project. |
+| [docs/api.md](docs/api.md) | Status API and Homepage widget. |
+| [docs/operations.md](docs/operations.md) | Deploy, HTTPS, updates, backup, release and smoke test. |
+| [docs/UI-COPY.md](docs/UI-COPY.md) | Rules for the visible texts. |
+| [CHANGELOG.md](CHANGELOG.md) | Notes of each version. |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a problem and propose a change. |
+
+## Contributing
+
+Bugs and proposals are opened as issues; vulnerabilities are reported in private as [SECURITY.md](SECURITY.md) explains. How to prepare a pull request is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License and credits
+
+MIT license, see [LICENSE](LICENSE); the notes on third-party parts are in [NOTICE](NOTICE). Author: Filippo Scatigna (PilaScat).
+
+- [Apprise](https://github.com/caronc/apprise) (BSD 2-Clause): it sends the alerts.
+- IBM Plex fonts (OFL).
+- Lucide icons (ISC).
+
+Ubiquiti and UniFi are trademarks of Ubiquiti Inc., named here only to say which store the app reads.
