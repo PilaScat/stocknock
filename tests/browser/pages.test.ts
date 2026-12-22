@@ -1,0 +1,180 @@
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
+import { createAdaptorServer, type ServerType } from "@hono/node-server";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../../src/web/app.js";
+import { loadAssets } from "../../src/web/assets.js";
+import { Browser, pressed, type Page } from "../support/browser.js";
+import { PASSWORD, Visitor } from "../support/visitor.js";
+import { createWorld, type World } from "../support/world.js";
+
+const assets = loadAssets(fileURLToPath(new URL("../../dist/public", import.meta.url)));
+const EXPECTED = /status of 40[01]/;
+
+let browser: Browser;
+let world: World;
+let server: ServerType;
+let base: string;
+let page: Page;
+
+beforeAll(async () => {
+  browser = await Browser.start();
+});
+
+afterAll(() => browser.close());
+
+beforeEach(async () => {
+  world = createWorld();
+  server = createAdaptorServer({ fetch: createApp(world, { assets }).fetch });
+  await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
+  base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  page = await browser.page(base);
+});
+
+afterEach(async () => {
+  await page.close();
+  await new Promise((resolve) => server.close(resolve));
+  expect(page.problems.filter((problem) => !EXPECTED.test(problem))).toEqual([]);
+  expect(page.outside.filter((host) => host !== "images.svc.ui.com")).toEqual([]);
+});
+
+async function signIn(): Promise<void> {
+  const { cookies } = new Visitor(world).signedIn();
+  await page.send("Network.setCookie", { name: "stocknock_session", value: cookies.get("stocknock_session"), url: base });
+}
+
+async function readStore(): Promise<void> {
+  world.order([], { name: "Reader" });
+  await world.sync.round("eu", [], "timer");
+  await world.tax.refresh("eu", "IT");
+  world.orders.remove(1);
+}
+
+describe("access", () => {
+  it("creates the password, adds a passkey and signs in with it", async () => {
+    await page.send("WebAuthn.enable");
+    const options = { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true };
+    await page.send("WebAuthn.addVirtualAuthenticator", { options });
+
+    await page.open(`${base}/`);
+    expect(await page.address()).toBe("/setup");
+    await page.fill({ password: PASSWORD, repeat: "another-password" });
+    await page.submit(pressed("Create password"));
+    expect(await page.text()).toContain("The two passwords differ");
+    await page.fill({ password: PASSWORD, repeat: PASSWORD });
+    await page.submit(pressed("Create password"));
+    expect(await page.text()).toContain("No open orders");
+
+    await page.open(`${base}/settings`);
+    await page.fill({ "passkey-name": "Test key" });
+    await page.submit(pressed("Add passkey"));
+    expect(await page.text()).toMatch(/Passkey added[\s\S]*Test key/);
+    await page.submit(pressed("Sign out"));
+    expect(await page.address()).toBe("/login");
+    await page.open(`${base}/orders/new`);
+    expect(await page.address()).toBe("/login");
+    await page.submit(pressed("Sign in with a passkey"));
+    expect(await page.address()).toBe("/");
+    await page.open(`${base}/settings`);
+    expect(await page.text()).toContain("last used on 22 Dec 2026");
+  });
+});
+
+describe("orders", () => {
+  beforeEach(async () => {
+    await readStore();
+    await signIn();
+  });
+
+  it("asks only for the taxes of the chosen store", async () => {
+    const hidden = () => page.run<boolean[]>("[...document.querySelectorAll('[data-needs-countries]')].map((field) => !field.checkVisibility())");
+    await page.open(`${base}/orders/new`);
+    expect(await hidden()).toEqual([false, false]);
+    await page.fill({ store: "us" });
+    expect(await hidden()).toEqual([true, true]);
+    await page.fill({ store: "uk" });
+    expect(await hidden()).toEqual([true, false]);
+    await page.fill({ store: "eu", name: "Test order" });
+    await page.submit(pressed("Create order"));
+    expect(await page.text()).toContain("The country is needed for VAT");
+    expect(await page.run("document.getElementById('name').value")).toBe("Test order");
+    await page.fill({ country: "IT" });
+    await page.submit(pressed("Create order"));
+    expect(await page.address()).toMatch(/^\/orders\/\d+\/add$/);
+  });
+
+  it("searches while typing, adds in place and reads a pasted list", async () => {
+    const { id } = world.order([]);
+    await page.open(`${base}/orders/${id}/add`);
+    await page.fill({ q: "turret" });
+    await page.until("document.querySelectorAll('#results li').length === 2");
+    expect(await page.address()).toBe(`/orders/${id}/add?q=turret`);
+    await page.submit("document.querySelector('#results li button').click()");
+    expect(await page.address()).toBe(`/orders/${id}/add?q=turret`);
+    expect(await page.text()).toMatch(/Added: Eye Turret, Black[\s\S]*in the order/);
+    await page.fill({ list: "2 DOOR-S-EU\nhttps://uk.store.ui.com/uk/en/products/door-sensor\nnot-a-sku" });
+    await page.submit(pressed("Read the list"));
+    expect(await page.text()).toMatch(/Lines recognised: 1[\s\S]*Link of another store, United Kingdom[\s\S]*Not found in the catalogue/);
+    await page.submit(pressed("Add to the order"));
+    expect(world.orders.get(id).items).toHaveLength(2);
+  });
+
+  it("reorders the accepted variants, and Enter saves", async () => {
+    const { id, items } = world.order([{ choices: [{ sku: "EYE-T-W" }] }]);
+    await page.open(`${base}/orders/${id}/items/${items[0]?.id ?? 0}`);
+    await page.fill({ variant: "EYE-T-B" });
+    await page.submit("document.querySelector('button[value=accept]').click()");
+    await page.submit("document.querySelector('button[value=up-1]').click()");
+    expect(world.orders.get(id).items[0]?.choices.map(({ sku }) => sku)).toEqual(["EYE-T-B", "EYE-T-W"]);
+    await page.run("(() => { const field = document.getElementById('quantity'); field.value = 7; field.focus(); })()");
+    await page.enter();
+    expect(await page.address()).toBe(`/orders/${id}`);
+    expect(world.orders.get(id).items[0]?.quantity).toBe(7);
+  });
+
+  it("shows when an item was available under the pointer", async () => {
+    const { id } = world.order([{ choices: [{ sku: "EYE-T-W" }] }]);
+    await page.open(`${base}/orders/${id}`);
+    await page.run("document.querySelector('.span-hit').scrollIntoView({ block: 'center' })");
+    const spot = await page.run<{ x: number; y: number }>("(() => { const { right, top } = [...document.querySelectorAll('.span-hit')].at(-1).getBoundingClientRect(); return { x: right - 4, y: top + 12 }; })()");
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...spot });
+    await page.until("!document.getElementById('tip').hidden");
+    expect(await page.run("document.getElementById('tip').textContent")).toMatch(/^Not available, .* to now$/);
+  });
+
+  it("prepares the message by itself, changes it in place and copies it", async () => {
+    const { id } = world.order([{ choices: [{ sku: "DOOR-S-EU" }] }], { vat: true, country: "IT" });
+    const message = "document.getElementById('message').value";
+    await page.open(`${base}/orders/${id}/share`);
+    await page.until(`${message}.includes("/checkout/cart-1") && ${message}.includes("€42.70")`);
+    await page.click("input[value=none]");
+    await page.until(`!${message}.includes("€") && ${message}.includes("/checkout/cart-1")`);
+    expect(world.store.carts).toHaveLength(1);
+    await page.click("[data-copy=message]");
+    await page.until("document.querySelector('[data-copy=message]').innerText.trim() === 'Copied'");
+  });
+
+  it("asks before deleting, and shows the notice once", async () => {
+    const { id } = world.order([{ choices: [{ sku: "DOOR-S-EU" }] }]);
+    await page.open(`${base}/orders/${id}`);
+    await page.run(pressed("Delete order"));
+    await page.run(pressed("Cancel"));
+    expect(await page.run("document.querySelector('details[open]')")).toBeNull();
+    expect(world.orders.get(id).id).toBe(id);
+    await page.run(pressed("Delete order"));
+    await page.submit("document.querySelector('details[open] form').requestSubmit()");
+    expect(await page.text()).toMatch(/Order deleted[\s\S]*No open orders/);
+    await page.open(`${base}/`);
+    expect(await page.text()).not.toContain("Order deleted");
+  });
+
+  it("keeps the theme chosen by hand", async () => {
+    const isDark = () => page.run<boolean>("document.documentElement.classList.contains('dark')");
+    await page.open(`${base}/`);
+    expect(await isDark()).toBe(false);
+    await page.click("[data-theme-choice=dark]");
+    expect(await isDark()).toBe(true);
+    await page.open(`${base}/settings`);
+    expect(await isDark()).toBe(true);
+  });
+});

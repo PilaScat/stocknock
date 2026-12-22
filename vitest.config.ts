@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
-    exclude: ["tests/live/**"],
+    exclude: ["tests/live/**", "tests/browser/**"],
     environment: "node",
     testTimeout: 15_000,
     coverage: {
