@@ -27,6 +27,7 @@ export const MIGRATIONS: readonly string[] = [
     display_sku TEXT NOT NULL,
     product_slug TEXT NOT NULL,
     variant_slug TEXT NOT NULL,
+    variant_id TEXT,
     title TEXT NOT NULL,
     variant TEXT,
     image_url TEXT,

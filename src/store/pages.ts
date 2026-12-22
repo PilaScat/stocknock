@@ -8,6 +8,7 @@ export interface CatalogEntry {
   displaySku: string;
   productSlug: string;
   variantSlug: string;
+  variantId: string | null;
   title: string;
   variant: string | null;
   imageUrl: string | null;
@@ -30,6 +31,7 @@ const discounts = z
   .nullish();
 
 const variantSchema = z.object({
+  id: z.string().nullish(),
   sku: z.string().min(1),
   displaySku: z.string().nullish(),
   slug,
@@ -66,6 +68,16 @@ const taxSchema = z.object({
   pageProps: z.object({ countryTaxRate: z.object({ countryCode: z.string(), rate: z.number().min(0).lt(1) }).nullable() }),
 });
 
+const cartSchema = z.object({
+  data: z.object({
+    storefrontCreateCheckout: z.object({
+      checkout: z.object({ id: z.string().regex(/^[\w-]+$/), items: z.array(z.object({ sku: z.string(), quantity: z.number().int() })) }),
+    }),
+  }),
+});
+
+export type Cart = z.infer<typeof cartSchema>["data"]["storefrontCreateCheckout"]["checkout"];
+
 type Product = z.infer<typeof productSchema>;
 type Variant = z.infer<typeof variantSchema>;
 
@@ -100,6 +112,7 @@ function entryOf(product: Product, variant: Variant): CatalogEntry {
     displaySku: variant.displaySku ?? variant.sku,
     productSlug: product.slug,
     variantSlug: variant.slug,
+    variantId: variant.id ?? null,
     title: product.title,
     variant: chosen.length > 0 ? chosen.join(", ") : null,
     imageUrl: product.thumbnail?.url ?? null,
@@ -128,6 +141,10 @@ export function parseCategoryPage(body: unknown): CatalogEntry[] {
 
 export function parseProductPage(body: unknown): CatalogEntry[] {
   return entriesOf(parsed(productPageSchema, body).pageProps.collection.products);
+}
+
+export function parseCart(body: unknown): Cart {
+  return parsed(cartSchema, body).data.storefrontCreateCheckout.checkout;
 }
 
 export function parseTaxRate(body: unknown, country: string): number {

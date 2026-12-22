@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { CATEGORIES } from "../../src/store/regions.js";
+import { CART_API, CATEGORIES } from "../../src/store/regions.js";
 import type { FakeClock } from "./fake-clock.js";
 
 export interface FakeVariant {
@@ -22,6 +22,11 @@ export interface FakeProduct {
   variants: FakeVariant[];
 }
 
+export interface CartRequest {
+  storeProductVariantId: string;
+  quantity: number;
+}
+
 export interface SeenRequest {
   at: number;
   url: URL;
@@ -38,6 +43,7 @@ export function rawProduct(product: FakeProduct, currency = "EUR"): Record<strin
     options: [{ title: "Color", values: product.variants.flatMap(({ color }) => (color ? [{ id: `color-${color}`, title: color }] : [])) }],
     thumbnail: { url: `https://cdn.example.test/${product.slug}.png` },
     variants: product.variants.map((variant) => ({
+      id: `id-${variant.sku}`,
       sku: variant.sku,
       displaySku: variant.sku.replace(/-EU$/, ""),
       slug: variant.sku.toLowerCase(),
@@ -60,6 +66,8 @@ export class FakeStore {
   refuse: { status: number; headers?: Record<string, string> } | null = null;
   offline = false;
   html = false;
+  cartAnswer: ((items: CartRequest[]) => unknown) | null = null;
+  readonly carts: CartRequest[][] = [];
   broken = new Set<string>();
   taxRates: Record<string, number> = { AT: 0.2, IT: 0.22, GB: 0.2 };
   readonly requests: SeenRequest[] = [];
@@ -74,7 +82,7 @@ export class FakeStore {
     const url = new URL(input instanceof Request ? input.url : input);
     const headers = new Headers(init?.headers);
     if (this.offline) return Promise.reject(new TypeError("fetch failed"));
-    const response = this.#answer(url, headers);
+    const response = url.href === CART_API ? this.#cart(init?.body) : this.#answer(url, headers);
     this.requests.push({ at: this.#clock.now(), url, headers, status: response.status });
     return Promise.resolve(response);
   };
@@ -102,6 +110,16 @@ export class FakeStore {
     const etag = `"${createHash("sha1").update(text).digest("hex").slice(0, 12)}"`;
     const asksAgain = headers.get("if-none-match") === etag && headers.get("cache-control") !== "no-cache";
     return asksAgain ? new Response(null, { status: 304 }) : new Response(text, { headers: { etag } });
+  }
+
+  #cart(body: unknown): Response {
+    if (this.refuse) return new Response("Forbidden", this.refuse);
+    const { variables } = JSON.parse(String(body)) as { variables: { input: { items: CartRequest[] } } };
+    const { items } = variables.input;
+    this.carts.push(items);
+    const listed = items.map(({ storeProductVariantId, quantity }) => ({ sku: storeProductVariantId.replace(/^id-/, ""), quantity }));
+    const answer = this.cartAnswer?.(items) ?? { data: { storefrontCreateCheckout: { checkout: { id: `cart-${this.carts.length}`, items: listed } } } };
+    return Response.json(answer);
   }
 
   #category(slug: string, headers: Headers): unknown {

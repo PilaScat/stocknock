@@ -19,6 +19,7 @@ interface CatalogRow {
   display_sku: string;
   product_slug: string;
   variant_slug: string;
+  variant_id: string | null;
   title: string;
   variant: string | null;
   image_url: string | null;
@@ -39,6 +40,7 @@ function itemOf(row: CatalogRow): CatalogItem {
     displaySku: row.display_sku,
     productSlug: row.product_slug,
     variantSlug: row.variant_slug,
+    variantId: row.variant_id,
     title: row.title,
     variant: row.variant,
     imageUrl: row.image_url,
@@ -178,8 +180,8 @@ export class Catalog {
   #save(store: StoreId, entry: CatalogEntry, at: number): void {
     this.#db
       .prepare(
-        `INSERT OR REPLACE INTO catalog (store, sku, display_sku, product_slug, variant_slug, title, variant, image_url, currency, price, surcharge,
-          regular_price, quantity_discount, status, restock_on, seen_at, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO catalog (store, sku, display_sku, product_slug, variant_slug, variant_id, title, variant, image_url, currency, price, surcharge,
+          regular_price, quantity_discount, status, restock_on, seen_at, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         store,
@@ -187,6 +189,7 @@ export class Catalog {
         entry.displaySku,
         entry.productSlug,
         entry.variantSlug,
+        entry.variantId,
         entry.title,
         entry.variant,
         entry.imageUrl,

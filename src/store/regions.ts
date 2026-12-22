@@ -64,6 +64,12 @@ export function dataUrl(store: StoreId, buildId: string, path: PagePath): string
   return `${REGIONS[store].origin}/_next/data/${encodeURIComponent(buildId)}/${store}/en/${parts.map(encodeURIComponent).join("/")}.json?${query.toString()}`;
 }
 
+export const CART_API = "https://ecomm.svc.ui.com/graphql";
+
+export function cartUrl(store: StoreId, cartId: string): string {
+  return `${homeUrl(store)}/checkout/${encodeURIComponent(cartId)}`;
+}
+
 export function productUrl(store: StoreId, productSlug: string, variantSlug: string): string {
   return `${homeUrl(store)}/products/${encodeURIComponent(productSlug)}?${new URLSearchParams({ variant: variantSlug }).toString()}`;
 }

@@ -1,12 +1,14 @@
 import { StoreError } from "../errors.js";
 import type { Pacer } from "./pacer.js";
-import { redirectIn } from "./pages.js";
-import { REGIONS, dataUrl, homeUrl, type PagePath, type StoreId } from "./regions.js";
+import { parseCart, redirectIn, type Cart } from "./pages.js";
+import { CART_API, REGIONS, dataUrl, homeUrl, type PagePath, type StoreId } from "./regions.js";
 
-const ALLOWED_HOSTS = new Set(Object.values(REGIONS).map((region) => new URL(region.origin).hostname));
+const ALLOWED_HOSTS = new Set([...Object.values(REGIONS).map(({ origin }) => origin), CART_API].map((address) => new URL(address).hostname));
 const TIMEOUT_MS = 30_000;
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const REFUSALS = new Set([401, 403, 429]);
+const CREATE_CART =
+  "mutation CreateCheckout($input: StorefrontCreateCheckoutInput!) { storefrontCreateCheckout(input: $input) { checkout { id items { sku quantity } } } }";
 const BUILD_ID = /"buildId":"([A-Za-z0-9_-]+)"/;
 
 export type PageAnswer = { kind: "unchanged" } | { kind: "moved"; to: string } | { kind: "fresh"; body: unknown; etag: string | null };
@@ -14,6 +16,11 @@ export type PageAnswer = { kind: "unchanged" } | { kind: "moved"; to: string } |
 export interface PageOptions {
   etag?: string | null;
   country?: string;
+}
+
+export interface CartItem {
+  variantId: string;
+  quantity: number;
 }
 
 export interface StoreClientOptions {
@@ -60,7 +67,7 @@ export class StoreClient {
   }
 
   async readBuildId(store: StoreId): Promise<string> {
-    const { text } = await this.#get(store, homeUrl(store), { accept: "text/html" });
+    const { text } = await this.#request(store, homeUrl(store), { accept: "text/html" });
     const buildId = BUILD_ID.exec(text)?.[1];
     if (!buildId) throw new StoreError("shape", "The store home page has no build id");
     return buildId;
@@ -72,20 +79,27 @@ export class StoreClient {
       ...conditionalHeaders(options.etag),
       ...(options.country ? { cookie: `${store}_pref_country=${options.country}` } : {}),
     };
-    const { response, text } = await this.#get(store, dataUrl(store, buildId, path), headers);
+    const { response, text } = await this.#request(store, dataUrl(store, buildId, path), headers);
     if (response.status === 304) return { kind: "unchanged" };
     const body = parsedJson(text);
     const to = redirectIn(body);
     return to === null ? { kind: "fresh", body, etag: response.headers.get("etag") } : { kind: "moved", to };
   }
 
-  #get(store: StoreId, url: string, headers: Record<string, string>): Promise<{ response: Response; text: string }> {
+  async createCart(store: StoreId, items: readonly CartItem[]): Promise<Cart> {
+    const input = { storeId: store, language: "en", items: items.map(({ variantId, quantity }) => ({ storeProductVariantId: variantId, quantity })) };
+    const body = JSON.stringify({ operationName: "CreateCheckout", query: CREATE_CART, variables: { input } });
+    const { text } = await this.#request(store, CART_API, { accept: "application/json", "content-type": "application/json" }, body);
+    return parseCart(parsedJson(text));
+  }
+
+  #request(store: StoreId, url: string, headers: Record<string, string>, body?: string): Promise<{ response: Response; text: string }> {
     const { hostname, protocol } = new URL(url);
     if (protocol !== "https:" || !ALLOWED_HOSTS.has(hostname)) {
       return Promise.reject(new StoreError("host", `Host not allowed: ${hostname}`));
     }
     return this.#options.pacer.run(store, async () => {
-      const response = await this.#fetch(url, headers);
+      const response = await this.#fetch(url, headers, body);
       if (response.status === 304) return { response, text: "" };
       if (response.status === 404) throw notFoundError(await this.#text(response));
       if (REFUSALS.has(response.status) || response.status >= 500) {
@@ -96,10 +110,11 @@ export class StoreClient {
     });
   }
 
-  async #fetch(url: string, headers: Record<string, string>): Promise<Response> {
+  async #fetch(url: string, headers: Record<string, string>, body?: string): Promise<Response> {
     const doFetch = this.#options.fetch ?? fetch;
     try {
       return await doFetch(url, {
+        ...(body === undefined ? {} : { method: "POST", body }),
         headers: { "user-agent": this.#options.userAgent, ...headers },
         redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT_MS),
