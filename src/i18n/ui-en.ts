@@ -39,6 +39,7 @@ export const uiEn = {
     states: { open: "Open", purchased: "Bought", archived: "Archived" },
     empty: { open: "No open orders", purchased: "No bought orders", archived: "No archived orders" },
     ready: "Everything available",
+    readyWithout: (available: number, total: number) => `Ready, ${available} of ${total} available`,
     noItems: "No items yet",
     available: (available: number, total: number) => `${available} of ${total} available`,
     nextReturn: (date: string) => `next return ${date}`,

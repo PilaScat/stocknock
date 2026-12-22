@@ -188,6 +188,8 @@ describe("order pages", () => {
     expect(text).toContain("Clinic 1 of 2 available, next return 31 Dec 2026 Europe");
     expect(text).toContain("€261.08");
     expect(text).toContain("House Everything available");
+    world.order([one("GATE-ONE-EU"), { ...one("EYE-T-W"), optional: true }], { name: "Cabin" });
+    expect((await visitor.get("/")).text).toContain("Cabin Ready, 1 of 2 available");
     expect((await visitor.get("/?state=purchased")).text).toContain("No bought orders");
     expect((await visitor.get("/?state=strange")).text).toContain("Clinic");
   });

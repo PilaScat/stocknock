@@ -1,8 +1,9 @@
 import { copyFor, formatDay, formatMoney, type Copy, type Locale } from "../i18n/index.js";
-import { lineName, pickName, priceBasis, stateLabel, statusLabel } from "../orders/labels.js";
+import { choiceName, countedName, lineName, priceBasis, stateLabel, statusLabel } from "../orders/labels.js";
 import type { AlertToggles, Order } from "../orders/model.js";
-import { vatOf, type OrderSummary } from "../orders/summary.js";
+import { vatOf, type OrderSummary, type PricedChoice } from "../orders/summary.js";
 import { productUrl } from "../store/regions.js";
+import { isPreorderOpen } from "../store/status.js";
 import type { Changes, ItemChange } from "./changes.js";
 
 export interface Alert {
@@ -44,31 +45,39 @@ function withoutRepeats(items: ItemChange[]): ItemChange[] {
 }
 
 function titleOf(order: Order, summary: OrderSummary, ready: boolean | null, items: ItemChange[], copy: Copy): string {
-  if (ready !== null) return ready ? copy.alerts.ready(order.name) : copy.alerts.notReady(order.name);
+  const { available, lines } = summary;
+  if (ready === false) return copy.alerts.notReady(order.name);
+  if (ready === true) return available === lines.length ? copy.alerts.ready(order.name) : copy.alerts.readyWithout(order.name, available, lines.length);
   if (items.every(({ kind }) => kind === "price")) return copy.alerts.priceChange(order.name);
-  return copy.alerts.progress(order.name, summary.available, summary.lines.length);
+  return copy.alerts.progress(order.name, available, lines.length);
 }
 
 function statusLines(summary: OrderSummary, copy: Copy, locale: Locale): string {
   return summary.lines
     .filter(({ optional, availability }) => !optional && availability !== "available")
-    .map((line) => `${lineName(line)}: ${stateLabel(line, copy, locale) ?? ""}`)
+    .map((line) => `${lineName(line)}: ${stateLabel(line.pick, copy, locale) ?? ""}`)
     .join("\n");
 }
 
+function choiceIn({ kind, line }: ItemChange): PricedChoice {
+  if (kind === "restock" || kind === "passed") return line.returning ?? line.pick;
+  return (kind === "preorder" && line.choices.find(({ entry }) => entry !== null && isPreorderOpen(entry.status))) || line.pick;
+}
+
 function changeText(change: ItemChange, order: Order, copy: Copy, locale: Locale, amount: (net: number) => string): string {
-  const { line } = change;
-  const name = lineName(line);
+  const choice = choiceIn(change);
+  const { entry } = choice;
+  const name = choice.pieces === 1 ? choiceName(choice) : countedName(choice);
   const day = (date: string) => formatDay(date, locale);
   const withLink = (text: string) =>
-    line.pick.entry === null ? text : `${text}\n${productUrl(order.store, line.pick.entry.productSlug, line.pick.entry.variantSlug)}`;
+    entry === null ? text : `${text}\n${productUrl(order.store, entry.productSlug, entry.variantSlug)}`;
   switch (change.kind) {
     case "available":
-      return withLink(copy.alerts.available([name, statusLabel(line, copy)].filter(Boolean).join(", ")));
+      return withLink(copy.alerts.available([name, statusLabel(choice, copy)].filter(Boolean).join(", ")));
     case "preorder":
       return withLink(copy.alerts.preorder(name));
     case "gone":
-      return copy.alerts.gone(name, stateLabel(line, copy, locale) ?? "");
+      return copy.alerts.gone(name, stateLabel(choice, copy, locale) ?? "");
     case "unlisted":
       return copy.alerts.unlisted(name);
     case "restock":
@@ -76,7 +85,7 @@ function changeText(change: ItemChange, order: Order, copy: Copy, locale: Locale
     case "passed":
       return copy.alerts.restockPassed(name, day(change.on));
     case "price":
-      return copy.alerts.price(pickName(line.pick), amount(change.from), amount(change.to));
+      return copy.alerts.price(choiceName(choice), amount(change.from), amount(change.to));
   }
 }
 

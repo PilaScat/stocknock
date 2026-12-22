@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Line, OrderSummary } from "../orders/summary.js";
 import type { CatalogItem } from "../store/catalog.js";
+import { UNLISTED } from "../store/status.js";
 
 const itemSnapshot = z.object({
   availability: z.enum(["available", "preorder", "missing", "unlisted"]),
@@ -29,13 +30,31 @@ export interface Changes {
   items: ItemChange[];
 }
 
-export function snapshotOf(summary: OrderSummary, today: string, previous: Snapshot | null = null): Snapshot {
-  const items = summary.lines.flatMap((line) => {
-    const before = previous?.items[line.itemId];
-    if (line.availability === "unknown") return before ? [[line.itemId, before] as const] : [];
-    return [[line.itemId, itemSnapshotOf(line, line.availability, today, before)] as const];
-  });
-  return { ready: summary.ready, net: summary.totals.net, items: Object.fromEntries(items) };
+export interface SnapshotOptions {
+  today: string;
+  previous: Snapshot | null;
+  isCurrent: (seenAt: number) => boolean;
+}
+
+export function snapshotOf(summary: OrderSummary, { today, previous, isCurrent }: SnapshotOptions): Snapshot {
+  const items = Object.fromEntries(
+    summary.lines.flatMap((line) => {
+      const before = previous?.items[line.itemId];
+      if (line.availability === "unknown" || (!before && !isJustRead(line, isCurrent))) return before ? [[line.itemId, before] as const] : [];
+      return [[line.itemId, itemSnapshotOf(line, line.availability, today, before)] as const];
+    }),
+  );
+  return { ready: isReadyKnown(summary, items) ? summary.ready : null, net: summary.totals.net, items };
+}
+
+function isJustRead({ choices }: Line, isCurrent: (seenAt: number) => boolean): boolean {
+  return choices.every(({ entry }) => entry === null || entry.status === UNLISTED || isCurrent(entry.seenAt));
+}
+
+function isReadyKnown({ lines }: OrderSummary, items: Snapshot["items"]): boolean {
+  const required = lines.filter(({ optional }) => !optional);
+  const isKept = ({ itemId }: Line) => String(itemId) in items;
+  return required.every(isKept) || required.some((line) => isKept(line) && line.availability !== "available");
 }
 
 function itemSnapshotOf(line: Line, availability: ItemSnapshot["availability"], today: string, before: ItemSnapshot | undefined): ItemSnapshot {

@@ -4,13 +4,16 @@ import { dayOf, type Locale } from "../i18n/index.js";
 import type { Outbox } from "../notify/outbox.js";
 import type { Order } from "../orders/model.js";
 import type { Orders } from "../orders/orders.js";
+import type { OrderSummary } from "../orders/summary.js";
 import type { StoreId } from "../store/regions.js";
+import type { RoundSchedule } from "../store/schedule.js";
 import { alertFor } from "./alerts.js";
 import { changesBetween, snapshotOf, snapshotSchema, type Snapshot } from "./changes.js";
 
 export interface OrderWatchOptions {
   db: Database;
   orders: Orders;
+  schedule: RoundSchedule;
   outbox: Outbox;
   clock: Clock;
   locale: () => Locale;
@@ -25,8 +28,10 @@ export class OrderWatch {
     options.orders.guardChanges((orderId, change) => this.#aroundChange(orderId, change));
   }
 
-  compareStore(store: StoreId): number {
-    return transaction(this.#options.db, () => this.#options.orders.openIn(store).filter((order) => this.#compare(order)).length);
+  compareStore(store: StoreId): void {
+    transaction(this.#options.db, () => {
+      for (const order of this.#options.orders.openIn(store)) this.#compare(order);
+    });
   }
 
   #aroundChange(orderId: number, change: () => void): void {
@@ -34,18 +39,16 @@ export class OrderWatch {
     this.#compare(orders.get(orderId));
     change();
     const order = orders.get(orderId);
-    if (order.state === "open") this.#save(orderId, snapshotOf(orders.summary(order), this.#today(), this.#snapshot(orderId)));
+    if (order.state === "open") this.#save(order, orders.summary(order), this.#snapshot(orderId));
   }
 
-  #compare(order: Order): boolean {
+  #compare(order: Order): void {
     const { orders, outbox, locale } = this.#options;
     const summary = orders.summary(order);
-    const today = this.#today();
     const previous = this.#snapshot(order.id);
-    const alert = previous && alertFor(order, summary, changesBetween(previous, summary, today), locale());
+    const alert = previous && alertFor(order, summary, changesBetween(previous, summary, this.#today()), locale());
     if (alert) outbox.add(orders.destinationIds(order.id), alert);
-    this.#save(order.id, snapshotOf(summary, today, previous));
-    return alert !== null;
+    this.#save(order, summary, previous);
   }
 
   #today(): string {
@@ -57,7 +60,9 @@ export class OrderWatch {
     return typeof row?.snapshot === "string" ? snapshotSchema.parse(JSON.parse(row.snapshot)) : null;
   }
 
-  #save(orderId: number, snapshot: Snapshot): void {
-    this.#options.db.prepare("UPDATE orders SET snapshot = ? WHERE id = ?").run(JSON.stringify(snapshot), orderId);
+  #save({ id, store }: Order, summary: OrderSummary, previous: Snapshot | null): void {
+    const { db, schedule } = this.#options;
+    const snapshot = snapshotOf(summary, { today: this.#today(), previous, isCurrent: (seenAt) => schedule.isCurrent(store, seenAt) });
+    db.prepare("UPDATE orders SET snapshot = ? WHERE id = ?").run(JSON.stringify(snapshot), id);
   }
 }

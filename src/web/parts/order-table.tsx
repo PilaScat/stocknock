@@ -1,7 +1,7 @@
 import { formatPercent } from "../../i18n/index.js";
-import { lineName, pickName, priceBasis } from "../../orders/labels.js";
+import { choiceName, lineName, priceBasis, stateLabel } from "../../orders/labels.js";
 import type { Order } from "../../orders/model.js";
-import type { Line, OrderSummary } from "../../orders/summary.js";
+import type { Line, OrderSummary, PricedChoice } from "../../orders/summary.js";
 import { productUrl } from "../../store/regions.js";
 import { Icon } from "../components.js";
 import { cx, money, sentence, type View } from "../view.js";
@@ -21,6 +21,8 @@ function ItemRow({ line, position, order, view }: { line: Line; position: number
   const others = line.choices.filter((choice) => choice.sku !== sku);
   const first = line.choices[0];
   const state = portState(line);
+  const withState = (choice: PricedChoice) =>
+    [choiceName(choice), state === "on" ? null : stateLabel(choice, view.copy, view.locale)].filter(Boolean).join(", ");
   return (
     <tr id={`item-${line.itemId}`} role="row" class={cx("scroll-mt-6 border-t target:bg-raised", ROW)}>
       <td role="cell" class={cx(CELL, "md:w-12 md:pl-6")}>
@@ -36,7 +38,7 @@ function ItemRow({ line, position, order, view }: { line: Line; position: number
         <p class="font-medium break-words">
           {entry ? (
             <a href={productUrl(order.store, entry.productSlug, entry.variantSlug)} target="_blank" rel="noopener noreferrer" class="underline-offset-4 hover:underline">
-              {pickName(line.pick)}
+              {choiceName(line.pick)}
             </a>
           ) : (
             sku
@@ -46,8 +48,8 @@ function ItemRow({ line, position, order, view }: { line: Line; position: number
         <p class={cx("text-sm", state === "on" ? "text-accent" : "text-ink-2")}>
           {sentence(lineState(line, view), line.optional ? ui.order.optional : null)}
         </p>
-        {first && first.sku !== sku ? <p class="text-sm text-ink-2">{ui.order.inPlaceOf(pickName(first))}</p> : null}
-        {others.length > 0 && first?.sku === sku ? <p class="text-sm text-ink-2">{ui.order.also(others.map(pickName).join("; "))}</p> : null}
+        {first && first.sku !== sku ? <p class="text-sm text-ink-2">{ui.order.inPlaceOf(choiceName(first))}</p> : null}
+        {others.length > 0 && first?.sku === sku ? <p class="text-sm text-ink-2">{ui.order.also(others.map(withState).join("; "))}</p> : null}
         {entry?.quantityDiscount ? <p class="text-sm text-ink-2">{ui.order.quantityDiscount}</p> : null}
       </td>
       <td role="cell" class={cx(CELL, FIGURE, "max-md:col-start-3 max-md:row-start-2 max-md:text-left max-md:text-ink-2")}>

@@ -1,7 +1,7 @@
 import { copyFor, formatDate, formatMoney, type Copy, type Locale } from "../i18n/index.js";
 import { productUrl } from "../store/regions.js";
 import type { CartLink } from "./carts.js";
-import { lineName, priceBasis, stateLabel } from "./labels.js";
+import { countedName, lineName, priceBasis, stateLabel } from "./labels.js";
 import type { Order } from "./model.js";
 import { vatOf, type Line, type OrderSummary } from "./summary.js";
 
@@ -50,9 +50,9 @@ function cartText({ url, left }: CartLink, copy: Copy): string {
 }
 
 function lineText(line: Line, order: Order, copy: Copy, locale: Locale, amount: ((net: number) => string) | null): string {
-  const notes = [line.optional ? copy.share.optional : null, stateLabel(line, copy, locale)].filter((note) => note !== null);
+  const notes = [line.optional ? copy.share.optional : null, stateLabel(line.pick, copy, locale)].filter((note) => note !== null);
   const price = amount && (line.base === null ? copy.prices.unknown : amount(line.base + line.surcharge));
-  const name = price === null ? lineName(line) : `${lineName(line)}: ${price}`;
+  const name = price === null ? countedName(line.pick) : `${countedName(line.pick)}: ${price}`;
   const { entry } = line.pick;
   const text = notes.length > 0 ? `${name} (${notes.join(", ")})` : name;
   return entry === null ? text : `${text}\n${productUrl(order.store, entry.productSlug, entry.variantSlug)}`;

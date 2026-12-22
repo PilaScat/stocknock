@@ -73,6 +73,11 @@ export class RoundSchedule {
     return this.state(store).refusals > 0 && this.#clock.now() < this.nextAt(store, "timer");
   }
 
+  isCurrent(store: StoreId, seenAt: number): boolean {
+    const { startedAt } = this.state(store);
+    return startedAt !== null && seenAt >= startedAt && this.#clock.now() < this.nextAt(store, "timer");
+  }
+
   claim(store: StoreId, reason: RoundReason): Claim {
     const now = this.#clock.now();
     const at = this.nextAt(store, reason);

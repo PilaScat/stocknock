@@ -23,6 +23,7 @@ export const it: Copy = {
   restockOn: (date) => `rientro previsto ${date}`,
   alerts: {
     ready: (order) => `${order}: tutto disponibile`,
+    readyWithout: (order, available, total) => `${order}: pronto, disponibili ${available} di ${total}`,
     notReady: (order) => `${order}: non più completo`,
     progress: (order, available, total) => `${order}: disponibili ${available} di ${total}`,
     priceChange: (order) => `${order}: prezzo cambiato`,

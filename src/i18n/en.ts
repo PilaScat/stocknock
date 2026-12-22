@@ -25,6 +25,7 @@ export const en = {
   restockOn: (date: string) => `expected back on ${date}`,
   alerts: {
     ready: (order: string) => `${order}: everything is available`,
+    readyWithout: (order: string, available: number, total: number) => `${order}: ready, ${available} of ${total} available`,
     notReady: (order: string) => `${order}: no longer complete`,
     progress: (order: string, available: number, total: number) => `${order}: ${available} of ${total} available`,
     priceChange: (order: string) => `${order}: price change`,

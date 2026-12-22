@@ -195,7 +195,7 @@ describe("message for the client", () => {
 3 × Gate One: 1.808,04 €
 https://eu.store.ui.com/eu/en/products/gate-one?variant=gate-one-eu
 
-Eye Turret, White: 218,38 € (facoltativo, esaurito, rientro previsto 31 dic 2026)
+1 × Eye Turret, White: 218,38 € (facoltativo, esaurito, rientro previsto 31 dic 2026)
 https://eu.store.ui.com/eu/en/products/eye-turret?variant=eye-t-w
 
 Totale: 2.026,42 €, IVA inclusa
@@ -221,8 +221,16 @@ Prezzi e disponibilità del 22 dic 2026, spedizione esclusa`);
 
   it("says when an item has no price or is not in the catalogue", () => {
     const text = share(world.order([one("NOT-THERE"), one("DOOR-S-EU")]), "net");
-    expect(text).toContain("NOT-THERE: senza prezzo (non trovato nel catalogo)");
+    expect(text).toContain("1 × NOT-THERE: senza prezzo (non trovato nel catalogo)");
     expect(text).toContain("Il totale non comprende gli articoli senza prezzo");
+  });
+
+  it("gives the preferred variant its own state and date", async () => {
+    Object.assign(world.store.variant("EYE-T-B"), { status: "ComingSoon", restock: "2026-12-30" });
+    world.order([one("EYE-T-B")]);
+    await world.next();
+    const text = share(world.order([{ choices: [{ sku: "EYE-T-W" }, { sku: "EYE-T-B" }] }]), "none");
+    expect(text).toContain("1 × Eye Turret, White (esaurito, rientro previsto 31 dic 2026)");
   });
 
   it("keeps the date of the purchase", () => {

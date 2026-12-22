@@ -22,7 +22,7 @@ export function Port({ state, class: extra }: { state: PortState; class?: string
 }
 
 export function lineState(line: Line, view: View): string {
-  return sentence(stateLabel(line, view.copy, view.locale) ?? view.copy.ui.order.availableState);
+  return sentence(stateLabel(line.pick, view.copy, view.locale) ?? view.copy.ui.order.availableState);
 }
 
 export function PortRow({ lines }: { lines: readonly Line[] }) {

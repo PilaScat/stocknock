@@ -161,6 +161,45 @@ describe("alerts", () => {
     expect(await messages()).toEqual([]);
   });
 
+  it("takes an old catalogue as no starting point, for a new order and for a reopened one", async () => {
+    const { id } = world.order([one("EYE-T-W")]);
+    world.orders.purchase(id);
+    set("EYE-T-W", { ...inStock, price: 20_000 });
+    world.clock.advance(20 * DAY);
+    world.orders.reopen(id);
+    world.order([one("EYE-T-W")], { name: "New" });
+    expect(await messages()).toEqual([]);
+    set("EYE-T-W", { price: 21_000 });
+    expect((await messages()).map((text) => text.split("\n")[0])).toEqual(["Office: prezzo cambiato", "New: prezzo cambiato"]);
+  });
+
+  it("still tells that an order is ready when an item is added from a category not read lately", async () => {
+    const { id } = world.order([one("EYE-T-W")]);
+    await world.next();
+    world.orders.addItems(id, [one("GATE-ONE-EU")]);
+    set("EYE-T-W", inStock);
+    expect((await messages())[0]).toContain("Office: tutto disponibile\nDisponibile: Eye Turret, White");
+  });
+
+  it("gives a date and a preorder to the variant they belong to", async () => {
+    set("EYE-T-B", { status: "SoldOut" });
+    world.order([{ choices: [{ sku: "EYE-T-W" }, { sku: "EYE-T-B" }] }]);
+    await world.next();
+    set("EYE-T-B", { status: "ComingSoon", restock: "2026-12-30" });
+    expect(await messages()).toEqual(["Office: disponibili 0 di 1\nRientro spostato dal 31 dic 2026 al 30 dic 2026: Eye Turret, Black"]);
+    set("EYE-T-B", { status: "PreOrderUnlock", restock: undefined });
+    expect((await messages())[0]).toContain("Preordine aperto: Eye Turret, Black\nhttps://eu.store.ui.com/eu/en/products/eye-turret?variant=eye-t-b");
+  });
+
+  it("does not say everything when an optional item is missing", async () => {
+    set("DOOR-S-EU", { status: "SoldOut" });
+    world.clock.advance(DAY);
+    await world.sync.round("eu", [], "timer");
+    world.order([one("DOOR-S-EU"), { ...one("EYE-T-W"), optional: true }]);
+    set("DOOR-S-EU", inStock);
+    expect((await messages())[0]).toContain("Office: pronto, disponibili 1 di 2\n");
+  });
+
   it("goes on with the round when an order is deleted halfway", async () => {
     const { id } = world.order([one("EYE-T-W")]);
     world.order([one("EYE-T-W")], { name: "Home" });

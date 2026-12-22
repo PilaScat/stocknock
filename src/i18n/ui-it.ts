@@ -41,6 +41,7 @@ export const uiIt: typeof uiEn = {
     states: { open: "Aperti", purchased: "Acquistati", archived: "Archiviati" },
     empty: { open: "Nessun ordine aperto", purchased: "Nessun ordine acquistato", archived: "Nessun ordine archiviato" },
     ready: "Tutto disponibile",
+    readyWithout: (available, total) => `Pronto, ${available} di ${total} disponibili`,
     noItems: "Nessun articolo",
     available: (available, total) => `${available} di ${total} disponibili`,
     nextReturn: (date) => `prossimo rientro ${date}`,

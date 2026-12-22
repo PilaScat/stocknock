@@ -3,7 +3,7 @@ import { REGIONS } from "../store/regions.js";
 import { UNLISTED, isPreorderOpen, isPurchasable } from "../store/status.js";
 import type { Order, OrderItem } from "./model.js";
 
-export interface Pick {
+export interface PricedChoice {
   sku: string;
   pieces: number;
   entry: CatalogItem | null;
@@ -15,8 +15,9 @@ export interface Line {
   itemId: number;
   optional: boolean;
   availability: Availability;
-  pick: Pick;
-  choices: Pick[];
+  pick: PricedChoice;
+  choices: PricedChoice[];
+  returning: PricedChoice | null;
   restockOn: string | null;
   base: number | null;
   surcharge: number;
@@ -66,10 +67,11 @@ export function summarize(order: Order, source: PriceSource): OrderSummary {
 }
 
 function lineOf(item: OrderItem, source: PriceSource): Line {
-  const choices = item.choices.map(({ sku, multiplier }): Pick => ({ sku, pieces: item.quantity * multiplier, entry: source.find(sku) }));
+  const choices = item.choices.map(({ sku, multiplier }): PricedChoice => ({ sku, pieces: item.quantity * multiplier, entry: source.find(sku) }));
   const pick = choices.find(({ entry }) => entry !== null && isPurchasable(entry.status)) ?? choices[0];
   if (pick === undefined) throw new Error(`Item ${item.id} has no choice`);
   const availability = availabilityOf(choices);
+  const returning = availability === "available" ? null : firstBack(choices);
   const price = pick.entry?.price ?? null;
   return {
     itemId: item.id,
@@ -77,13 +79,14 @@ function lineOf(item: OrderItem, source: PriceSource): Line {
     availability,
     pick,
     choices,
-    restockOn: availability === "available" ? null : earliest(choices),
+    returning,
+    restockOn: returning?.entry?.restockOn ?? null,
     base: price === null ? null : price * pick.pieces,
     surcharge: price === null ? 0 : (pick.entry?.surcharge ?? 0) * pick.pieces,
   };
 }
 
-function availabilityOf(choices: Pick[]): Availability {
+function availabilityOf(choices: PricedChoice[]): Availability {
   const statuses = choices.flatMap(({ entry }) => (entry ? [entry.status] : []));
   if (statuses.length === 0) return "unknown";
   if (statuses.some(isPurchasable)) return "available";
@@ -91,8 +94,9 @@ function availabilityOf(choices: Pick[]): Availability {
   return statuses.every((status) => status === UNLISTED) ? "unlisted" : "missing";
 }
 
-function earliest(choices: Pick[]): string | null {
-  return choices.flatMap(({ entry }) => entry?.restockOn ?? []).sort()[0] ?? null;
+function firstBack(choices: PricedChoice[]): PricedChoice | null {
+  const dateOf = ({ entry }: PricedChoice) => entry?.restockOn ?? "";
+  return choices.filter((choice) => dateOf(choice) !== "").sort((a, b) => dateOf(a).localeCompare(dateOf(b)))[0] ?? null;
 }
 
 function totalsOf(lines: Line[], taxRate: number | null): Totals {
