@@ -49,6 +49,27 @@ Measured on 22/12/2026 on the four stores.
 - **Apprise addresses hold tokens**: they reach Python through stdin, because the arguments of a process can be read by others. They are in clear text in the database, whose file only its owner can read, and they never appear in the log or in an export.
 - **SKUs can contain spaces** (`UACC-G4 Doorbell Pro PoE-Gang Box`), so a pasted line is first tried whole and only then as name and quantity. 41 short names of the EU store belong to two SKUs, one for each plug: there the app asks which one.
 
+## Access
+
+- **One administrator.** The first visitor creates the password, so the app must not be reachable from outside before that.
+- **Passkeys need HTTPS or `localhost`**, a rule of the browsers. On `http://<address>:8791` the page says so and the password stays. A passkey is tied to the host name it was created on.
+- **Five wrong passwords lock the address for fifteen minutes**, also for the right one. The attempt is counted before the password is verified, so parallel requests do not get more. Passkeys are not locked, because they cannot be guessed.
+- **Behind a proxy every visitor has the same address**, so one can lock the others. `TRUST_PROXY=1` takes the last address of `X-Forwarded-For`: only when nobody can reach the port without going through the proxy.
+- **A lost password** is replaced with `docker exec stocknock node dist/reset-password.js`, which prints a new one and closes every session. Changing it from Settings closes the other sessions too.
+- **Session and challenge cookies** are `Secure` when the page was opened over HTTPS, seen from `Origin` or `X-Forwarded-Proto`. A form from another site is refused by `hono/csrf`; behind an HTTPS proxy it passes thanks to `Sec-Fetch-Site`.
+
+## Interface
+
+- **The pages work without JavaScript**, passkeys aside. `src/web/public/app.js` adds the search while typing, the message that arrives by itself, copy, theme and tooltips, and takes the new parts from the same pages.
+- **The policy forbids inline styles**, so no `style` attribute: positions in the charts are SVG attributes.
+- **The base rules of `styles.css` are in `@layer base`.** Outside a layer they win over every Tailwind class: a global `border-color` made all the coloured borders grey.
+- **`Enter` in the item form** presses the first submit button of the page, which would be "Move up": a hidden Save comes first.
+- **The port is the sign of the app**: lit, dashed, empty or crossed out, so the state reads without colour. Blue is only for what is available, for links and for the main button.
+- **Thumbnails** come from the image service of the store, loaded by the browser. They are never copied here. They are white or black products on transparent, so the tile behind them is grey in both themes.
+- **The open pages reload by themselves** 45 seconds after the next check, or every 4 seconds while the store is being read, unless something is open or the tab is hidden.
+- **The new version line** asks GitHub once a day, only in a released build.
+- **After an icon change** run `node scripts/sync-icons.mjs` (lucide) or `node scripts/build-icons.mjs` (logo): the results are in git.
+
 ## Choices
 
 - `Backorder` counts as available, a preorder does not.

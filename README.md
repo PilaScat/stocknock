@@ -1,6 +1,6 @@
 # Stocknock
 
-Watches several orders for the UniFi store at once and tells you when everything in an order can be bought together. Work in progress: the store, the orders and the alerts work, the interface does not exist yet.
+Watches several orders for the UniFi store at once and tells you when everything in an order can be bought together. Work in progress: it works, but there is no image to install yet.
 
 Not affiliated with Ubiquiti Inc.
 
@@ -10,8 +10,12 @@ Stack: Node 24, TypeScript, SQLite, Hono, Apprise.
 npm ci
 npm test
 npm run test:live
+npm run build
+DATA_DIR=./data node dist/server.js
 ```
 
-`npm run test:live` reads the real stores. With `APPRISE_PYTHON` set to a Python that has Apprise 1.11, it also sends a message to a receiver on this computer.
+The app answers on port 8791, or on `PORT`. The alerts need a Python with Apprise 1.11, given with `APPRISE_PYTHON`.
 
-Documentation: [decisions and gotchas](docs/MEMORY.md), [status API](docs/api.md).
+`npm run test:live` reads the real stores. With `APPRISE_PYTHON` it also sends a message to a receiver on this computer.
+
+Documentation: [decisions and gotchas](docs/MEMORY.md), [status API](docs/api.md), [how to write the texts](docs/UI-COPY.md).
