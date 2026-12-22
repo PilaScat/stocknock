@@ -77,6 +77,13 @@ Measured on 22/12/2026 on the four stores.
 - **The new version line** asks GitHub once a day, only in a released build.
 - **After an icon change** run `node scripts/sync-icons.mjs` (lucide) or `node scripts/build-icons.mjs` (logo): the results are in git.
 
+## Container
+
+- **Apprise comes from pip, not from Alpine**, whose package is older (2.2.0 against 2.4.0). `requirements.txt` pins every package with its hashes, so Dependabot can raise it and the build refuses anything else.
+- **The final image is plain Alpine with the `node` binary copied in**: npm and the build tools stay out.
+- **Python writes no bytecode** (`PYTHONDONTWRITEBYTECODE`), because the file system is read-only.
+- **The container starts as root only to give the data folder to `PUID:PGID`**, then `su-exec` runs the app without capabilities. `docker exec` enters as root: what `reset-password.js` writes goes in files that already exist, so their owner does not change.
+
 ## Choices
 
 - `Backorder` counts as available, a preorder does not.
