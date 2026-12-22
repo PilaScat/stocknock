@@ -47,12 +47,15 @@ export function findBrowser(): string {
 export class Page {
   readonly problems: string[] = [];
   readonly outside: string[] = [];
+  readonly workers: string[] = [];
   readonly #call: (method: string, params?: Params) => Promise<Params>;
   readonly #close: () => Promise<void>;
+  readonly #allow: (permission: string) => Promise<unknown>;
 
-  constructor(call: (method: string, params?: Params) => Promise<Params>, close: () => Promise<void>) {
+  constructor(call: (method: string, params?: Params) => Promise<Params>, close: () => Promise<void>, allow: (permission: string) => Promise<unknown>) {
     this.#call = call;
     this.#close = close;
+    this.#allow = allow;
   }
 
   send(method: string, params?: Params): Promise<Params> {
@@ -61,6 +64,10 @@ export class Page {
 
   close(): Promise<void> {
     return this.#close();
+  }
+
+  async allow(permission: string): Promise<void> {
+    await this.#allow(permission);
   }
 
   async run<T = unknown>(expression: string): Promise<T> {
@@ -120,6 +127,10 @@ export class Page {
   }
 }
 
+function workersOf(origin: string, { registrations }: Params): string[] {
+  return (registrations as { registrationId: string; scopeURL: string }[]).flatMap(({ registrationId, scopeURL }) => (scopeURL === `${origin}/` ? [registrationId] : []));
+}
+
 export function pressed(label: string): string {
   return `[...document.querySelectorAll("button, a, summary")].find((item) => item.checkVisibility() && item.innerText.trim() === ${JSON.stringify(label)}).click()`;
 }
@@ -173,10 +184,15 @@ export class Browser {
     const { targetId } = await this.#send("Target.createTarget", { url: "about:blank", browserContextId, width: 1280, height: 900 });
     const { sessionId } = await this.#send("Target.attachToTarget", { targetId, flatten: true });
     const call = (method: string, params?: Params) => this.#send(method, params, String(sessionId));
-    const page = new Page(call, async () => void (await this.#send("Target.disposeBrowserContext", { browserContextId })));
+    const page = new Page(
+      call,
+      async () => void (await this.#send("Target.disposeBrowserContext", { browserContextId })),
+      (permission) => this.#send("Browser.grantPermissions", { permissions: [permission], origin, browserContextId }),
+    );
     this.#listeners.add(({ sessionId: from, method, params = {} }) => {
       if (from !== sessionId) return;
       if (method === "Fetch.requestPaused") void this.#answer(call, page, origin, params);
+      if (method === "ServiceWorker.workerRegistrationUpdated") page.workers.push(...workersOf(origin, params));
       if (method === "Runtime.exceptionThrown") page.problems.push(JSON.stringify(params.exceptionDetails));
       if (method === "Log.entryAdded") {
         const { level, text } = params.entry as { level: string; text: string };

@@ -47,7 +47,7 @@ export class OrderWatch {
     const summary = orders.summary(order);
     const previous = this.#snapshot(order.id);
     const alert = previous && alertFor(order, summary, changesBetween(previous, summary, this.#today()), locale());
-    if (alert) outbox.add(orders.destinationIds(order.id), alert);
+    if (alert) outbox.add(orders.destinationIds(order.id), { ...alert, path: `/orders/${order.id}` });
     this.#save(order, summary, previous);
   }
 

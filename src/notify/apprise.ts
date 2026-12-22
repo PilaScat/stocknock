@@ -1,13 +1,7 @@
 import { spawn } from "node:child_process";
 import { z } from "zod";
 import { redact } from "../log.js";
-
-export interface Notification {
-  title: string;
-  body: string;
-}
-
-export type SendResult = { ok: true } | { ok: false; kind: "refused" | "silent"; error: string };
+import type { Notification, SendResult } from "./message.js";
 
 export interface Notifier {
   check(url: string): Promise<SendResult>;

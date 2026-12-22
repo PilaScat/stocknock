@@ -1,13 +1,14 @@
 import type { Hono } from "hono";
 import type { Child } from "hono/jsx";
 import { MINUTE } from "../../clock.js";
-import { LOCALES, LOCALE_NAMES, copyFor } from "../../i18n/index.js";
+import { LOCALES, LOCALE_NAMES, copyFor, type Copy } from "../../i18n/index.js";
 import type { Services } from "../../services.js";
 import { MAX_INTERVAL_MINUTES } from "../../settings.js";
 import { MIN_INTERVAL_MS } from "../../store/schedule.js";
 import { MAX_PASSKEY_NAME } from "../../access/passkeys.js";
 import { MAX_PASSWORD } from "../../access/passwords.js";
 import { DestinationError, MAX_ADDRESS, MAX_DESTINATION_NAME } from "../../notify/destinations.js";
+import type { Failure } from "../../notify/message.js";
 import { Button, Confirm, Field, LinkButton, PageHead, Panel, boxClass, inputClass, linkClass } from "../components.js";
 import { addressOf, attempt, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
 import { ImportForm } from "../parts/import-form.js";
@@ -55,6 +56,10 @@ function Checks({ services, view }: { services: Services; view: View }) {
   );
 }
 
+function failureText({ kind, error }: Failure, { ui }: Copy): string {
+  return kind === "refused" ? error : ui.errors[kind];
+}
+
 function DestinationsSection({ services, view }: { services: Services; view: View }) {
   const { settings: text, actions, errors } = view.copy.ui;
   const destinations = services.destinations.list();
@@ -76,14 +81,14 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
         <p class="text-ink-2">{text.noDestinations}</p>
       ) : (
         <ul class={cx(listClass, "-mt-3")}>
-          {destinations.map(({ id, name, address }) => {
+          {destinations.map(({ id, name, kind, address }) => {
             const unsent = waiting.get(id);
             return (
               <li class={rowClass}>
                 <span class="min-w-0 flex-1 basis-52">
                   <span class="block font-medium break-words">{name}</span>
-                  <span class="block font-mono text-[13px] text-ink-2">{address}</span>
-                  {unsent ? <span class="block text-sm text-danger">{[text.waiting(unsent.messages), unsent.lastError ?? (unsent.attempts > 0 ? errors.silent : null)].filter(Boolean).join(", ")}</span> : null}
+                  {kind === "device" ? <span class="block text-sm text-ink-2">{text.device(address)}</span> : <span class="block font-mono text-[13px] text-ink-2">{address}</span>}
+                  {unsent ? <span class="block text-sm text-danger">{[text.waiting(unsent.messages), unsent.failure && failureText(unsent.failure, view.copy)].filter(Boolean).join(", ")}</span> : null}
                 </span>
                 <span class="flex items-center gap-1">
                   <form method="post" action={`/settings/destinations/${id}/test`}>
@@ -96,7 +101,28 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
           })}
         </ul>
       )}
-      <form method="post" action="/settings/destinations" class="mt-3 grid items-start gap-4 border-t pt-6 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
+      <p data-device-blocked hidden class="mt-3 border-t pt-5 text-sm text-ink-2">
+        {text.deviceNeeds}
+      </p>
+      <form
+        method="post"
+        action="/settings/destinations/device"
+        data-device-form
+        data-key={services.push.publicKey()}
+        data-problem="device-problem"
+        data-failure={errors.device}
+        data-denied={errors.denied}
+        hidden
+        class="mt-3 flex flex-wrap items-end gap-2 border-t pt-6"
+      >
+        <input type="hidden" name="subscription" />
+        <Field id="device-name" label={text.deviceName} class="w-full max-w-64">
+          <input id="device-name" name="name" required maxlength={MAX_DESTINATION_NAME} autocomplete="off" class={inputClass} />
+        </Field>
+        <Button icon="bell" label={text.addDevice} />
+        <p id="device-problem" role="alert" hidden class="w-full text-sm text-danger"></p>
+      </form>
+      <form method="post" action="/settings/destinations" class="mt-6 grid items-start gap-4 border-t pt-6 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
         <Field id="destination-name" label={text.destinationName}>
           <input id="destination-name" name="name" required maxlength={MAX_DESTINATION_NAME} autocomplete="off" class={inputClass} />
         </Field>
@@ -137,12 +163,12 @@ function AccessSection({ services, view }: { services: Services; view: View }) {
       <p data-passkey-blocked hidden class="mt-3 text-sm text-ink-2">
         {text.needsHttps}
       </p>
-      <form data-passkey-area data-passkey-form data-failure={errors.passkey} hidden class="mt-3 flex flex-wrap items-end gap-2">
+      <form data-passkey-area data-passkey-form data-problem="passkey-problem" data-failure={errors.passkey} hidden class="mt-3 flex flex-wrap items-end gap-2">
         <Field id="passkey-name" label={text.passkeyName} class="w-full max-w-64">
           <input id="passkey-name" name="name" required maxlength={MAX_PASSKEY_NAME} autocomplete="off" class={inputClass} />
         </Field>
         <Button icon="fingerprint" label={text.addPasskey} />
-        <p data-passkey-problem role="alert" hidden class="w-full text-sm text-danger"></p>
+        <p id="passkey-problem" role="alert" hidden class="w-full text-sm text-danger"></p>
       </form>
       <details class="mt-6 border-t pt-5">
         <summary class={cx(linkClass, "inline-block")}>{text.changePassword}</summary>
@@ -228,6 +254,14 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
     });
   });
 
+  app.post("/settings/destinations/device", async (c) => {
+    const form = await c.req.formData();
+    return attempt(c, "/settings", () => {
+      destinations.addDevice({ name: textOf(form, "name"), subscription: textOf(form, "subscription") });
+      setFlash(c, c.get("view").copy.ui.notices.saved);
+    });
+  });
+
   app.post("/settings/destinations/:id{[0-9]+}/test", (c) =>
     attempt(c, "/settings", async () => {
       const { copy, locale } = c.get("view");
@@ -236,7 +270,7 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
       const name = destinations.list().find((destination) => destination.id === id)?.name ?? "";
       if (result.ok) return setFlash(c, copy.ui.settings.tested(name));
       log.warn("test message not sent", { error: result.error });
-      setFlash(c, `${copy.ui.errors.notSent}: ${result.kind === "silent" ? copy.ui.errors.silent : result.error}`, "danger");
+      setFlash(c, `${copy.ui.errors.notSent}: ${failureText(result, copy)}`, "danger");
     }),
   );
 

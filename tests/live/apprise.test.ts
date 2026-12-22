@@ -42,7 +42,7 @@ describe.skipIf(!python)("the real Apprise", () => {
     outbox.add([id], message);
     await outbox.deliver();
     expect(outbox.waiting()[0]).toMatchObject({ messages: 1, attempts: 1 });
-    expect(outbox.waiting()[0]?.lastError).not.toContain("127.0.0.1");
+    expect(outbox.waiting()[0]?.failure?.error).not.toContain("127.0.0.1");
 
     await listen(server, port);
     clock.advance(MINUTE);

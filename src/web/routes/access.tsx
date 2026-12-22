@@ -64,8 +64,8 @@ function loginPage(c: Ctx, hasPasskeys: boolean, problem: string | null, status:
     <Entry title={access.signInTitle}>
       {hasPasskeys ? (
         <div data-passkey-area hidden class="flex flex-col gap-4">
-          <Button type="button" look="primary" icon="fingerprint" label={access.withPasskey} data-passkey-login data-failure={errors.passkey} />
-          <p data-passkey-problem role="alert" hidden class="text-sm text-danger"></p>
+          <Button type="button" look="primary" icon="fingerprint" label={access.withPasskey} data-passkey-login data-problem="passkey-problem" data-failure={errors.passkey} />
+          <p id="passkey-problem" role="alert" hidden class="text-sm text-danger"></p>
           <p class="flex items-center gap-3 text-sm text-ink-2 before:h-px before:flex-1 before:bg-hairline after:h-px after:flex-1 after:bg-hairline">{access.or}</p>
         </div>
       ) : null}

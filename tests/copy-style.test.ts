@@ -81,7 +81,7 @@ describe("copy style", () => {
   });
 
   it("has no interface text that nothing uses", () => {
-    const byCode = /^ui\.(errors\.(missing|notOpen|notPurchased|alreadyOpen|tooManyItems|noFrozenPrices|notJson|notExport|name|address|refused|silent|taken|length|exists|wrong)|theme\.|store\.problems\.|orders\.(states|empty)\.|order\.legend\.|form\.alertKinds\.|share\.priceChoices\.|timeline\.(available|missing|unknown)|nav\.)/;
+    const byCode = /^ui\.(errors\.(missing|notOpen|notPurchased|alreadyOpen|tooManyItems|noFrozenPrices|notJson|notExport|name|address|refused|silent|gone|unsent|taken|known|length|exists|wrong)|theme\.|store\.problems\.|orders\.(states|empty)\.|order\.legend\.|form\.alertKinds\.|share\.priceChoices\.|timeline\.(available|missing|unknown)|nav\.)/;
     const unused = textsIn(copyFor("en").ui, "ui").flatMap(([path]) => (byCode.test(path) || isUsed(path) ? [] : [path]));
     expect(unused).toEqual([]);
     expect(isUsed("ui.add.optional")).toBe(false);

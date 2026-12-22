@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { createAdaptorServer, type ServerType } from "@hono/node-server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/web/app.js";
 import { loadAssets } from "../../src/web/assets.js";
 import { Browser, pressed, type Page } from "../support/browser.js";
@@ -91,6 +91,46 @@ describe("access", () => {
     await page.open(`${base}/login`);
     expect(await page.text()).toContain("Use a passkey");
     expect(await page.text()).not.toContain("Passkeys need HTTPS");
+  });
+});
+
+describe("alerts on this device", () => {
+  const shown = "navigator.serviceWorker.ready.then((worker) => worker.getNotifications()).then((list) => list.map(({ title, body, data }) => ({ title, body, data })))";
+
+  it("adds the device, shows an alert that arrives and says why it cannot", async () => {
+    await signIn();
+    const key = world.push.publicKey();
+    const subscription = JSON.stringify(world.pushService.subscription());
+    const source = `PushManager.prototype.subscribe = ({ applicationServerKey }) => applicationServerKey === "${key}" ? Promise.resolve(${subscription}) : Promise.reject(new Error("wrong key"))`;
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source });
+    await page.open(`${base}/settings`);
+    await page.fill({ "device-name": "Phone" });
+    await page.run(pressed("Add this device"));
+    await page.until("document.getElementById('device-problem').checkVisibility()");
+    expect(await page.text()).toContain("The browser does not allow alerts from this page");
+
+    await page.allow("notifications");
+    await page.submit(pressed("Add this device"));
+    expect(await page.text()).toMatch(/Saved[\s\S]*Phone[\s\S]*Browser, through Google/);
+
+    await page.send("ServiceWorker.enable");
+    await page.until("navigator.serviceWorker.ready.then(({ active }) => active.state === 'activated')");
+    await vi.waitFor(() => expect(page.workers).not.toEqual([]));
+    const message = { title: "Office: everything is available", body: "Total €10.00", path: "/orders/1" };
+    await page.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: page.workers.at(-1), data: JSON.stringify(message) });
+    await page.until(`${shown}.then(({ length }) => length === 1)`);
+    expect(await page.run(shown)).toEqual([{ title: message.title, body: message.body, data: { path: message.path } }]);
+  });
+
+  it("says what is needed without HTTPS", async () => {
+    const plain = base.replace("localhost", "plain-http.test");
+    const visit = await browser.page(plain);
+    const { cookies } = new Visitor(world).signedIn();
+    await visit.send("Network.setCookie", { name: "stocknock_session", value: cookies.get("stocknock_session"), url: plain });
+    await visit.open(`${plain}/settings`);
+    expect(await visit.text()).toContain("Alerts on this device need HTTPS");
+    expect(await visit.text()).not.toContain("Add this device");
+    await visit.close();
   });
 });
 

@@ -1,11 +1,13 @@
 import { openDatabase } from "../../src/db/database.js";
-import type { Notification, Notifier, SendResult } from "../../src/notify/apprise.js";
+import type { Notifier } from "../../src/notify/apprise.js";
+import type { Notification, SendResult } from "../../src/notify/message.js";
 import type { ItemInput, OrderInput } from "../../src/orders/model.js";
 import type { Order } from "../../src/orders/model.js";
 import { createServices, type Services } from "../../src/services.js";
 import type { StoreId } from "../../src/store/regions.js";
 import type { RoundReport } from "../../src/store/sync.js";
 import { FakeClock } from "./fake-clock.js";
+import { FakePush } from "./fake-push.js";
 import { FakeStore } from "./fake-store.js";
 
 const NO_ANSWER: SendResult = { ok: false, kind: "silent", error: "Apprise did not answer: exit code 3" };
@@ -32,6 +34,7 @@ export interface World extends Services {
   clock: FakeClock;
   store: FakeStore;
   notifier: FakeNotifier;
+  pushService: FakePush;
   lines: string[];
   restart(): World;
   next(store?: StoreId): Promise<RoundReport>;
@@ -47,15 +50,17 @@ export function createWorld({ intervalMinutes, from }: WorldOptions = {}): World
   const clock = from?.clock ?? new FakeClock();
   const store = from?.store ?? new FakeStore(clock);
   const notifier = from?.notifier ?? new FakeNotifier();
+  const pushService = from?.pushService ?? new FakePush();
   const db = from?.db ?? openDatabase(":memory:");
   const lines: string[] = [];
-  const services = createServices({ db, clock, notifier, version: "test", fetch: store.fetch, sink: (line) => lines.push(line), timeZone: "Europe/Rome" });
+  const services = createServices({ db, clock, notifier, version: "test", fetch: (input, init) => (FakePush.isFor(input) ? pushService.fetch(input, init) : store.fetch(input, init)), sink: (line) => lines.push(line), timeZone: "Europe/Rome" });
   if (intervalMinutes !== undefined) services.settings.save({ intervalMinutes });
   const world: World = {
     ...services,
     clock,
     store,
     notifier,
+    pushService,
     lines,
     restart: () => createWorld({ from: world }),
     next: (id = "eu") => {

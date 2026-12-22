@@ -179,29 +179,33 @@ const postJson = (url, body) =>
     return response.json();
   });
 
+function showProblem(control, text) {
+  const problem = document.getElementById(control.dataset.problem);
+  problem.textContent = text;
+  problem.hidden = text === "";
+}
+
+async function tryAction(control, action) {
+  showProblem(control, "");
+  control.dataset.busy = "true";
+  try {
+    await action();
+  } catch (error) {
+    if (error.name !== "NotAllowedError") showProblem(control, control.dataset.failure);
+  } finally {
+    delete control.dataset.busy;
+  }
+}
+
 function bindPasskeys() {
   const isSupported = window.isSecureContext && typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON === "function";
   for (const area of all("[data-passkey-area]")) area.hidden = !isSupported;
   for (const line of all("[data-passkey-blocked]")) line.hidden = isSupported;
   if (!isSupported) return;
 
-  const run = async (control, action) => {
-    const problem = document.querySelector("[data-passkey-problem]");
-    problem.hidden = true;
-    control.dataset.busy = "true";
-    try {
-      await action();
-    } catch (error) {
-      problem.textContent = control.dataset.failure;
-      problem.hidden = error.name === "NotAllowedError";
-    } finally {
-      delete control.dataset.busy;
-    }
-  };
-
   const button = document.querySelector("[data-passkey-login]");
   button?.addEventListener("click", () =>
-    run(button, async () => {
+    tryAction(button, async () => {
       const options = await postJson("/login/passkey/options", {});
       const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
       await postJson("/login/passkey", credential.toJSON());
@@ -212,11 +216,41 @@ function bindPasskeys() {
   const form = document.querySelector("[data-passkey-form]");
   form?.addEventListener("submit", (event) => {
     event.preventDefault();
-    void run(form, async () => {
+    void tryAction(form, async () => {
       const options = await postJson("/settings/passkeys/options", {});
       const credential = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) });
       await postJson("/settings/passkeys", { name: form.elements.name.value, response: credential.toJSON() });
       location.reload();
+    });
+  });
+}
+
+async function subscribe(applicationServerKey) {
+  await navigator.serviceWorker.register("/sw.js");
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const options = { userVisibleOnly: true, applicationServerKey };
+  try {
+    return await pushManager.subscribe(options);
+  } catch (error) {
+    const old = await pushManager.getSubscription();
+    if (!old) throw error;
+    await old.unsubscribe();
+    return pushManager.subscribe(options);
+  }
+}
+
+function bindDevice() {
+  const form = document.querySelector("[data-device-form]");
+  if (!form) return;
+  const isSupported = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  form.hidden = !isSupported;
+  document.querySelector("[data-device-blocked]").hidden = isSupported;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void tryAction(form, async () => {
+      if ((await Notification.requestPermission()) !== "granted") return showProblem(form, form.dataset.denied);
+      form.elements.subscription.value = JSON.stringify(await subscribe(form.dataset.key));
+      form.submit();
     });
   });
 }
@@ -265,5 +299,6 @@ bindSearch();
 bindShare();
 bindCopy();
 bindPasskeys();
+bindDevice();
 bindTips();
 bindReload();

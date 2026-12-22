@@ -7,6 +7,7 @@ import { createLogger, type Logger } from "./log.js";
 import type { Notifier } from "./notify/apprise.js";
 import { Destinations } from "./notify/destinations.js";
 import { Outbox } from "./notify/outbox.js";
+import { WebPush } from "./notify/web-push.js";
 import { Carts } from "./orders/carts.js";
 import { Orders } from "./orders/orders.js";
 import { Settings } from "./settings.js";
@@ -47,6 +48,7 @@ export interface Services {
   tax: TaxRates;
   orders: Orders;
   carts: Carts;
+  push: WebPush;
   destinations: Destinations;
   outbox: Outbox;
   watcher: Watcher;
@@ -60,7 +62,8 @@ export function createServices(options: ServicesOptions): Services {
   const lockout = new Lockout(clock);
   const passkeys = new Passkeys(db, clock, access);
   const updates = new Updates({ settings, clock, version, fetch: options.fetch });
-  const destinations = new Destinations(db, notifier);
+  const push = new WebPush({ settings, clock, fetch: options.fetch });
+  const destinations = new Destinations({ db, notifier, push });
   const log = createLogger({ secrets: () => [settings.statusKey(), ...destinations.secrets()], sink: options.sink, now: () => clock.now() });
   const schedule = new RoundSchedule(db, clock, () => settings.values().intervalMinutes * MINUTE);
   const client = new StoreClient({ pacer: new Pacer(clock), userAgent: `Stocknock/${version}`, fetch: options.fetch });
@@ -70,8 +73,8 @@ export function createServices(options: ServicesOptions): Services {
   const tax = new TaxRates({ db, reader, schedule, clock });
   const orders = new Orders({ db, catalog, tax, clock });
   const carts = new Carts({ client, schedule, clock, log });
-  const outbox = new Outbox({ db, destinations, notifier, clock, log });
+  const outbox = new Outbox({ db, destinations, clock, log });
   const watch = new OrderWatch({ db, orders, schedule, outbox, clock, locale: () => settings.values().language, timeZone });
   const watcher = new Watcher({ orders, sync, schedule, tax, watch, outbox, clock, log });
-  return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, destinations, outbox, watcher, log };
+  return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, push, destinations, outbox, watcher, log };
 }

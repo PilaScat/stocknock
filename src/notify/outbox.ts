@@ -1,15 +1,14 @@
 import { HOUR, MINUTE, type Clock } from "../clock.js";
 import type { Database } from "../db/database.js";
 import type { Logger } from "../log.js";
-import type { Notification, Notifier } from "./apprise.js";
 import type { Destinations } from "./destinations.js";
+import { FAILURE_KINDS, type Failure, type Notification } from "./message.js";
 
 const LONGEST_WAIT_MS = HOUR;
 
 export interface OutboxOptions {
   db: Database;
   destinations: Destinations;
-  notifier: Notifier;
   clock: Clock;
   log: Logger;
 }
@@ -18,7 +17,7 @@ export interface Waiting {
   destinationId: number;
   messages: number;
   attempts: number;
-  lastError: string | null;
+  failure: Failure | null;
 }
 
 interface Message extends Notification {
@@ -34,23 +33,21 @@ export class Outbox {
     this.#options = options;
   }
 
-  add(destinationIds: readonly number[], { title, body }: Notification): void {
+  add(destinationIds: readonly number[], { title, body, path }: Notification): void {
     const now = this.#options.clock.now();
-    const insert = this.#options.db.prepare("INSERT INTO outbox (destination_id, title, body, created_at, next_at) VALUES (?, ?, ?, ?, ?)");
-    for (const destinationId of destinationIds) insert.run(destinationId, title, body, now, now);
+    const insert = this.#options.db.prepare("INSERT INTO outbox (destination_id, title, body, path, created_at, next_at) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const destinationId of destinationIds) insert.run(destinationId, title, body, path ?? null, now, now);
   }
 
   waiting(): Waiting[] {
     return this.#options.db
-      .prepare(
-        "SELECT destination_id, count(*) AS messages, max(attempts) AS attempts, (SELECT last_error FROM outbox o WHERE o.destination_id = outbox.destination_id ORDER BY id LIMIT 1) AS last_error FROM outbox GROUP BY destination_id",
-      )
+      .prepare("SELECT destination_id, count(*) AS messages, min(id), attempts, problem, last_error FROM outbox GROUP BY destination_id")
       .all()
       .map((row) => ({
         destinationId: Number(row.destination_id),
         messages: Number(row.messages),
         attempts: Number(row.attempts),
-        lastError: typeof row.last_error === "string" ? row.last_error : null,
+        failure: failureIn(row.problem, row.last_error),
       }));
   }
 
@@ -67,11 +64,11 @@ export class Outbox {
   }
 
   async #sendAll(destinationId: number): Promise<void> {
-    const { db, destinations, notifier, log } = this.#options;
+    const { db, destinations, log } = this.#options;
     for (let message = this.#next(destinationId); message !== null; message = this.#next(destinationId)) {
-      const result = await notifier.send(destinations.url(destinationId), message);
+      const result = await destinations.send(destinationId, message);
       if (!result.ok) {
-        this.#postpone(message, result.kind === "silent" ? null : result.error);
+        this.#postpone(message, result);
         log.warn("message not sent", { destinationId, attempts: message.attempts + 1, error: result.error });
         return;
       }
@@ -83,13 +80,18 @@ export class Outbox {
   #next(destinationId: number): Message | null {
     const row = this.#options.db.prepare("SELECT * FROM outbox WHERE destination_id = ? ORDER BY id LIMIT 1").get(destinationId);
     if (!row || Number(row.next_at) > this.#options.clock.now()) return null;
-    return { id: Number(row.id), title: String(row.title), body: String(row.body), attempts: Number(row.attempts) };
+    return { id: Number(row.id), title: String(row.title), body: String(row.body), ...(row.path === null ? {} : { path: String(row.path) }), attempts: Number(row.attempts) };
   }
 
-  #postpone({ id, attempts }: Message, error: string | null): void {
+  #postpone({ id, attempts }: Message, { kind, error }: Failure): void {
     const wait = Math.min(MINUTE * 2 ** attempts, LONGEST_WAIT_MS);
     this.#options.db
-      .prepare("UPDATE outbox SET attempts = attempts + 1, next_at = ?, last_error = ? WHERE id = ?")
-      .run(this.#options.clock.now() + wait, error, id);
+      .prepare("UPDATE outbox SET attempts = attempts + 1, next_at = ?, problem = ?, last_error = ? WHERE id = ?")
+      .run(this.#options.clock.now() + wait, kind, error, id);
   }
+}
+
+function failureIn(problem: unknown, error: unknown): Failure | null {
+  const kind = FAILURE_KINDS.find((candidate) => candidate === problem);
+  return kind === undefined ? null : { kind, error: String(error) };
 }

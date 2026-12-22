@@ -478,6 +478,27 @@ describe("settings page", () => {
     expect((await visitor.follow(await visitor.post(`/settings/destinations/${id}/test`))).text).toContain("It no longer exists");
   });
 
+  it("adds this device, and says what is wrong with it", async () => {
+    const subscription = JSON.stringify(world.pushService.subscription());
+    const add = async (name: string, given = subscription) => (await visitor.follow(await visitor.post("/settings/destinations/device", { name, subscription: given }))).text;
+    expect((await visitor.get("/settings")).body).toContain(`data-key="${world.push.publicKey()}"`);
+    expect(await add("Phone", "{}")).toContain("The browser did not turn on the alerts");
+    const added = await add("Phone");
+    expect(added).toContain("Phone Browser, through Google");
+    expect(added).not.toContain("phone-token");
+    expect(await add("Tablet")).toContain("This device is already a destination");
+    const id = world.destinations.list()[0]?.id ?? 0;
+    const test = async () => (await visitor.follow(await visitor.post(`/settings/destinations/${id}/test`))).text;
+    expect(await test()).toContain("Test message sent to Phone");
+    expect(world.pushService.received[0]?.message).toEqual({ title: "Stocknock: test message", body: "Order alerts arrive here", path: "/" });
+    world.pushService.gone.add("phone-token");
+    expect(await test()).toContain("Test message not sent: The device no longer accepts alerts");
+    world.pushService.refusal = { status: 403, text: "wrong key" };
+    expect(await test()).toContain("Test message not sent: The push service did not take the message");
+    expect(world.lines.join("")).toContain("answered 403 wrong key");
+    expect(await new Visitor(world).post("/settings/destinations/device", { name: "Thief", subscription })).toMatchObject({ status: 303, location: "/login" });
+  });
+
   it("changes the password and signs out the other devices", async () => {
     const other = new Visitor(world);
     await other.post("/login", { password: PASSWORD });

@@ -53,6 +53,7 @@ export function createApp(services: Services, { assets = new Map(), trustProxy =
         fontSrc: ["'self'"],
         connectSrc: ["'self'"],
         manifestSrc: ["'self'"],
+        workerSrc: ["'self'"],
         imgSrc: ["'self'", IMAGE_SERVICE],
         formAction: ["'self'"],
         frameAncestors: ["'none'"],
@@ -72,6 +73,12 @@ export function createApp(services: Services, { assets = new Map(), trustProxy =
     c.header("cache-control", isVersioned ? ASSET_AGE : "public, no-cache");
     if (c.req.header("if-none-match") === asset.etag) return c.body(null, 304);
     return c.body(asset.body, 200, { "content-type": asset.type });
+  });
+
+  app.get("/sw.js", (c) => {
+    const worker = assets.get("sw.js");
+    if (!worker) return c.notFound();
+    return c.body(worker.body, 200, { "content-type": worker.type, "cache-control": "no-cache" });
   });
 
   app.get("/manifest.webmanifest", (c) =>

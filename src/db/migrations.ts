@@ -106,7 +106,8 @@ export const MIGRATIONS: readonly string[] = [
   CREATE TABLE destinations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
-    url TEXT NOT NULL
+    kind TEXT NOT NULL CHECK (kind IN ('apprise', 'device')),
+    address TEXT NOT NULL
   ) STRICT;
 
   CREATE TABLE order_destinations (
@@ -120,9 +121,11 @@ export const MIGRATIONS: readonly string[] = [
     destination_id INTEGER NOT NULL REFERENCES destinations (id) ON DELETE CASCADE,
     title TEXT NOT NULL,
     body TEXT NOT NULL,
+    path TEXT,
     created_at INTEGER NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     next_at INTEGER NOT NULL,
+    problem TEXT,
     last_error TEXT
   ) STRICT;
   CREATE INDEX outbox_by_destination ON outbox (destination_id, id);

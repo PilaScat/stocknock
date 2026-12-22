@@ -61,14 +61,13 @@ describe("destinations and outbox", () => {
   });
 
   it("shows only the kind of address", () => {
-    expect(world.destinations.list()).toEqual([{ id: phone, name: "Phone", address: "json://***" }]);
+    expect(world.destinations.list()).toEqual([{ id: phone, name: "Phone", kind: "apprise", address: "json://***" }]);
   });
 
   it("refuses an address Apprise cannot use and a name already taken", async () => {
     await expect(world.destinations.add({ name: "A", url: "not an address" })).rejects.toThrow("Not an Apprise address");
     await expect(world.destinations.add({ name: "A", url: "nonsense://x" })).rejects.toThrow("does not recognise");
     await expect(world.destinations.add({ name: "Phone", url: "json://other" })).rejects.toThrow("already a destination");
-    expect(() => world.destinations.url(99)).toThrow("No destination 99");
   });
 
   it("keeps a message until it goes, in order, and sends it once", async () => {
@@ -76,7 +75,7 @@ describe("destinations and outbox", () => {
     world.outbox.add([phone], { title: "first", body: "1" });
     world.outbox.add([phone], { title: "second", body: "2" });
     await world.outbox.deliver();
-    expect(world.outbox.waiting()).toEqual([{ destinationId: phone, messages: 2, attempts: 1, lastError: "connection refused" }]);
+    expect(world.outbox.waiting()).toEqual([{ destinationId: phone, messages: 2, attempts: 1, failure: { kind: "refused", error: "connection refused" } }]);
     world.notifier.failing = false;
     await world.restart().outbox.deliver();
     expect(world.notifier.sent).toEqual([]);
