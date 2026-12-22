@@ -13,6 +13,7 @@ import { accessRoutes } from "./routes/access.js";
 import { itemRoutes } from "./routes/items.js";
 import { orderRoutes } from "./routes/order.js";
 import { ordersRoutes } from "./routes/orders.js";
+import { purchaseRoutes } from "./routes/purchase.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { shareRoutes } from "./routes/share.js";
 import { statusOf } from "./status.js";
@@ -101,6 +102,7 @@ export function createApp(services: Services, { assets = new Map(), trustProxy =
   });
 
   ordersRoutes(app, services);
+  purchaseRoutes(app, services);
   orderRoutes(app, services);
   itemRoutes(app, services);
   shareRoutes(app, services);

@@ -51,6 +51,9 @@ Measured on 22/12/2026 on the four stores.
 - **The snapshot and the messages are saved in the same transaction**, so a restart neither loses nor repeats an alert. A message leaves the outbox only when Apprise or the push service says it went; until then it is tried again, at most every hour, and the later ones for the same destination wait their turn.
 - **State and date belong to one variant.** The table and the message give those of the variant that counts; the headline and the alerts about a return give the first date among the accepted variants, with the name of the variant it belongs to.
 - **A bought order has no cart link**: it would invite to buy it twice.
+- **Buying in several goes splits the order.** What was bought becomes a bought order of its own, tied to the first one (`part_of`), with its frozen prices; the rest stays in the order that was already open. So ready, alerts and cart link only ever look at what is still to buy.
+- **A part is never open.** Reopened while the whole order is open, its items go back there and the part disappears; otherwise it becomes an order like the others.
+- **The pieces proposed are all those of the available items**, because the store does not say how many it has.
 - **A deleted order is gone for good**, in any state. A message already in the outbox still goes, because the outbox does not know its order.
 - **A test message skips the outbox**: whoever asks for it sees at once whether it went.
 - **VAT** is worked out on the total of the order, so the sum of the lines with VAT can differ by a cent.

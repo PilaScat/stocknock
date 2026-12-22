@@ -21,6 +21,7 @@
 
 - **Più ordini insieme**, ognuno con articoli, quantità, articoli facoltativi e varianti accettate, per esempio tre sensori singoli al posto della confezione da tre. Un ordine è pronto quando ogni articolo che serve è disponibile.
 - **Avvisi** quando un ordine è pronto o non lo è più, quando un singolo articolo torna o finisce, quando cambia una data di rientro o un prezzo. Un messaggio per ordine a ogni controllo, su Telegram, email e gli altri servizi di [Apprise](https://github.com/caronc/apprise), o direttamente su telefono e computer, tramite il browser.
+- **Acquistato in una volta o in più volte**: quello che è stato acquistato tiene i suoi prezzi, il resto rimane aperto con i suoi avvisi, e il totale dell'ordine intero resta in vista.
 - **Totali** con il sovrapprezzo memoria e con o senza IVA, all'aliquota del Paese scelto.
 - **Messaggio per il cliente**: articoli, link e totale, pronto da inviare, con un link al carrello già pieno.
 - **Disponibilità degli ultimi 30 giorni**, articolo per articolo.

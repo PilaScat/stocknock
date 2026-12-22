@@ -7,6 +7,7 @@ import { attempt, background, numberParam, page, setFlash, textsOf, type Ctx, ty
 import { OrderFields, readOrderForm } from "../parts/order-fields.js";
 import { OrderTable } from "../parts/order-table.js";
 import { PortPanel } from "../parts/port.js";
+import { Purchases } from "../parts/purchases.js";
 import { stateLine } from "../parts/state-line.js";
 import { StoreLine, reloadDelay } from "../parts/store-line.js";
 import { Timeline } from "../parts/timeline.js";
@@ -27,6 +28,7 @@ function orderPage(c: Ctx, services: Services, order: Order) {
   const summary = services.orders.summary(order);
   const isOpen = order.state === "open";
   const hasItems = summary.lines.length > 0;
+  const parts = services.orders.parts(order.id).map((part) => ({ part, summary: services.orders.summary(part) }));
   return page(
     c,
     { title: order.name, section: "orders", reloadAfterMs: isOpen ? reloadDelay([order.store], services) : undefined },
@@ -34,6 +36,7 @@ function orderPage(c: Ctx, services: Services, order: Order) {
       <PageHead title={order.name} lead={stateLine(order, summary, view)} back={{ href: isOpen ? "/" : `/?state=${order.state}`, label: ui.nav.orders }}>
           {isOpen ? <LinkButton href={`/orders/${order.id}/edit`} look="quiet" icon="pencil" label={ui.order.edit} class="max-sm:order-last" /> : null}
           {isOpen && hasItems ? <LinkButton href={`/orders/${order.id}/add`} icon="plus" label={ui.order.addItems} /> : null}
+          {order.partOf === null ? null : <LinkButton href={`/orders/${order.partOf}`} label={ui.order.whole} />}
           {hasItems ? <LinkButton href={`/orders/${order.id}/share`} look="primary" icon="share" label={ui.order.share} class="max-sm:order-first" /> : null}
       </PageHead>
       {isOpen ? <StoreLine store={order.store} services={services} view={view} back={`/orders/${order.id}`} /> : null}
@@ -41,7 +44,6 @@ function orderPage(c: Ctx, services: Services, order: Order) {
         <>
           <PortPanel lines={summary.lines} view={view} />
           <OrderTable order={order} summary={summary} view={view} />
-          {isOpen ? <Timeline lines={summary.lines} store={order.store} catalog={services.catalog} view={view} /> : null}
         </>
       ) : (
         <div class="flex flex-col items-center gap-4 rounded-xl border bg-card px-6 py-12 text-center">
@@ -49,10 +51,12 @@ function orderPage(c: Ctx, services: Services, order: Order) {
           <LinkButton href={`/orders/${order.id}/add`} look="primary" icon="plus" label={ui.order.addItems} />
         </div>
       )}
+      {parts.length > 0 ? <Purchases order={order} summary={summary} parts={parts} view={view} /> : null}
+      {isOpen && hasItems ? <Timeline lines={summary.lines} store={order.store} catalog={services.catalog} view={view} /> : null}
       <div class="flex flex-wrap items-center gap-2">
-        {isOpen && hasItems ? <StateButton order={order} action="purchase" label={ui.order.buy} /> : null}
+        {isOpen && hasItems ? <LinkButton href={`/orders/${order.id}/purchase`} label={ui.order.buy} /> : null}
         {order.state === "purchased" ? <StateButton order={order} action="archive" label={ui.order.archive} /> : null}
-        {isOpen ? null : <StateButton order={order} action="reopen" label={ui.order.reopen} />}
+        {isOpen ? null : <StateButton order={order} action="reopen" label={services.orders.openWholeOf(order) === null ? ui.order.reopen : ui.order.putBack} />}
         <LinkButton href={`/orders/${order.id}/export`} look="quiet" icon="download" label={ui.order.export} />
         <Confirm label={ui.order.delete} hint={ui.order.deleteHint} action={`/orders/${order.id}/delete`} cancel={ui.actions.cancel} opens="above" />
       </div>
@@ -131,14 +135,13 @@ export function orderRoutes(app: Hono<Env>, services: Services): void {
   });
 
   const changes = {
-    purchase: (id: number) => orders.purchase(id),
     archive: (id: number) => orders.archive(id),
     reopen: (id: number) => orders.reopen(id),
   };
   for (const [action, change] of Object.entries(changes)) {
     app.post(`/orders/:id{[0-9]+}/${action}`, (c) => {
       const id = numberParam(c, "id");
-      return attempt(c, `/orders/${id}`, () => void change(id));
+      return attempt(c, `/orders/${id}`, () => `/orders/${change(id).id}`);
     });
   }
 
@@ -153,6 +156,6 @@ export function orderRoutes(app: Hono<Env>, services: Services): void {
 
   app.get("/orders/:id{[0-9]+}/export", (c) => {
     const order = orders.get(numberParam(c, "id"));
-    return download(c, `stocknock-order-${order.id}`, [order]);
+    return download(c, `stocknock-order-${order.id}`, [order, ...orders.parts(order.id)]);
   });
 }
