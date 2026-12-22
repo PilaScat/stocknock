@@ -22,10 +22,24 @@ Measured on 22/12/2026. None of this is an official API.
 - **A refusal stops the round at once**: 401, 403, 429, any 5xx, a redirect, or HTML in place of JSON. The wait doubles from the interval up to six hours; a longer `Retry-After` wins, up to a day. A network failure is not a refusal and keeps the normal pace.
 - **What cannot be read is never "sold out".** One variant in an unexpected format rejects its whole page, and an empty category counts as unread: otherwise a change of format would look like products that disappeared.
 - **An item that leaves its category** is looked for on its product page. It becomes `Unlisted` only when that page does not have it either. An `Unlisted` item is looked for again once a day.
+- **Some product pages redirect to a longer address** (`category/…/collections/…/products/<slug>`), with status 200 and `__N_REDIRECT` in the body. The redirect is followed only to the page of the same product; any other one means that the product is gone.
 - **`PARSER_VERSION`** goes up when the parser reads something new: without it, a 304 would keep the old rows forever.
+
+## Orders and alerts
+
+- **Ready** means that every item that is not optional has at least one accepted variant in stock. An order with only optional items, or none, is never ready.
+- **The variant that counts** for the total is the first one in stock in order of preference, otherwise the first of the list. A variant can count for more pieces: three single sensors in place of a pack of three.
+- **An alert compares two snapshots** of the order: the one saved after the last round and the one of now. The first snapshot of an item gives no alert. A round that stops halfway is compared too, because the pages it read are good.
+- **An edit compares first, then takes a new snapshot**: what the store changed before the edit is still told, what the edit itself changes is not.
+- **The snapshot and the messages are saved in the same transaction**, so a restart neither loses nor repeats an alert. A message leaves the outbox only when Apprise says it went; until then it is tried again, at most every hour, and the later ones for the same destination wait their turn.
+- **VAT** is worked out on the total of the order, so the sum of the lines with VAT can differ by a cent.
+- **Apprise addresses hold tokens**: they reach Python through stdin, because the arguments of a process can be read by others. They are in clear text in the database, whose file only its owner can read, and they never appear in the log or in an export.
+- **SKUs can contain spaces** (`UACC-G4 Doorbell Pro PoE-Gang Box`), so a pasted line is first tried whole and only then as name and quantity. 41 short names of the EU store belong to two SKUs, one for each plug: there the app asks which one.
 
 ## Choices
 
 - `Backorder` counts as available, a preorder does not.
+- Optional items are in the total, and the message for the client says so.
+- Discounts for quantity are not worked out.
 - The history keeps the changes of availability of every SKU that is read, not the prices, and never expires.
 - **TypeScript stays on 6.0**: `typescript-eslint` 8 does not accept 6.1, and `tests/guards.test.ts` uses the compiler API.
