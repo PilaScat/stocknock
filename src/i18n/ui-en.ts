@@ -17,6 +17,11 @@ export const uiEn = {
     search: "Search",
     checkNow: "Check now",
   },
+  field: {
+    missing: "This field is required",
+    range: (min: string, max: string) => `From ${min} to ${max}`,
+    whole: "A whole number is needed",
+  },
   access: {
     setupTitle: "Create the password",
     setupHint: "It protects orders and alert addresses. Passkeys can be added later, in Settings.",
