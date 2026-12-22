@@ -53,7 +53,7 @@ export function importOrders(db: Database, orders: Orders, catalog: Catalog, tex
   const created = transaction(db, () =>
     transfer.orders.map(({ items, alerts, state, purchase, ...input }) => {
       const { id } = orders.create(input, items, alerts);
-      if (state !== "open" && purchase === null) throw new OrderError(`${input.name}: a ${state} order needs its frozen prices`);
+      if (state !== "open" && purchase === null) throw new OrderError("noFrozenPrices", `${input.name}: a ${state} order needs its frozen prices`, input.name);
       if (state !== "open" && purchase !== null) orders.restore(id, purchase, state);
       return orders.get(id);
     }),
@@ -69,10 +69,11 @@ function parseTransfer(text: string): Transfer {
   try {
     body = JSON.parse(text);
   } catch {
-    throw new OrderError("The file is not JSON");
+    throw new OrderError("notJson", "The file is not JSON");
   }
   const result = transferSchema.safeParse(body);
   if (result.success) return result.data;
   const issue = result.error.issues[0];
-  throw new OrderError(`The file is not a Stocknock export: ${issue?.path.join(".") ?? ""} ${issue?.message ?? ""}`.trim());
+  const detail = `${issue?.path.join(".") ?? ""} ${issue?.message ?? ""}`.trim();
+  throw new OrderError("notExport", `The file is not a Stocknock export: ${detail}`, detail);
 }

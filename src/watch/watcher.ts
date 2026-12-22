@@ -37,6 +37,10 @@ export class Watcher {
     }
   }
 
+  isChecking(store: StoreId): boolean {
+    return this.#running.has(store);
+  }
+
   check(store: StoreId, reason: RoundReason): Promise<RoundReport> {
     const running = this.#running.get(store);
     if (running) return running;

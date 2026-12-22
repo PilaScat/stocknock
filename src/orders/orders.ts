@@ -43,8 +43,18 @@ export interface OrdersOptions {
   clock: Clock;
 }
 
+export type OrderErrorCode = "missing" | "notOpen" | "notPurchased" | "alreadyOpen" | "tooManyItems" | "noFrozenPrices" | "notJson" | "notExport";
+
 export class OrderError extends Error {
   override readonly name = "OrderError";
+
+  constructor(
+    readonly code: OrderErrorCode,
+    message: string,
+    readonly detail: string | null = null,
+  ) {
+    super(message);
+  }
 }
 
 const orderChanges = orderFields.omit({ store: true }).partial().extend({ alerts: alertsSchema.partial().optional() });
@@ -73,7 +83,7 @@ export class Orders {
 
   get(id: number): Order {
     const row = this.#db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as unknown as OrderRow | undefined;
-    if (!row) throw new OrderError(`No order ${id}`);
+    if (!row) throw new OrderError("missing", `No order ${id}`);
     return this.#orderOf(row);
   }
 
@@ -117,6 +127,12 @@ export class Orders {
     return this.#edit(id, () => this.#insertItem(id, item));
   }
 
+  addItems(id: number, items: readonly ItemInput[]): Order {
+    return this.#edit(id, () => {
+      for (const item of items) this.#insertItem(id, item);
+    });
+  }
+
   updateItem(id: number, itemId: number, input: ItemInput): Order {
     const item = itemInput.parse(input);
     return this.#edit(id, (order) => {
@@ -145,7 +161,7 @@ export class Orders {
   archive(id: number): Order {
     return transaction(this.#db, () => {
       const order = this.get(id);
-      if (order.state !== "purchased") throw new OrderError("Only a purchased order can be archived");
+      if (order.state !== "purchased") throw new OrderError("notPurchased", "Only a purchased order can be archived");
       this.#db.prepare("UPDATE orders SET state = 'archived' WHERE id = ?").run(id);
       return this.get(id);
     });
@@ -153,7 +169,7 @@ export class Orders {
 
   reopen(id: number): Order {
     return transaction(this.#db, () => {
-      if (this.get(id).state === "open") throw new OrderError("The order is already open");
+      if (this.get(id).state === "open") throw new OrderError("alreadyOpen", "The order is already open");
       this.#db.prepare("UPDATE orders SET state = 'open', purchase = NULL, snapshot = NULL WHERE id = ?").run(id);
       this.#aroundChange(id, () => undefined);
       return this.get(id);
@@ -193,7 +209,7 @@ export class Orders {
 
   #edit(id: number, change: (order: Order) => void): Order {
     return transaction(this.#db, () => {
-      if (this.get(id).state !== "open") throw new OrderError("Only an open order can change");
+      if (this.get(id).state !== "open") throw new OrderError("notOpen", "Only an open order can change");
       this.#aroundChange(id, () => change(this.get(id)));
       return this.get(id);
     });
@@ -204,12 +220,12 @@ export class Orders {
   }
 
   #requireItem(order: Order, itemId: number): void {
-    if (!order.items.some(({ id }) => id === itemId)) throw new OrderError(`No item ${itemId} in order ${order.id}`);
+    if (!order.items.some(({ id }) => id === itemId)) throw new OrderError("missing", `No item ${itemId} in order ${order.id}`);
   }
 
   #insertItem(orderId: number, input: ItemInput): void {
     const item = itemInput.parse(input);
-    if (this.#itemsOf(orderId).length >= MAX_ITEMS) throw new OrderError(`An order holds up to ${MAX_ITEMS} items`);
+    if (this.#itemsOf(orderId).length >= MAX_ITEMS) throw new OrderError("tooManyItems", `An order holds up to ${MAX_ITEMS} items`);
     const { lastInsertRowid } = this.#db
       .prepare("INSERT INTO order_items (order_id, quantity, optional) VALUES (?, ?, ?)")
       .run(orderId, item.quantity, item.optional ? 1 : 0);
