@@ -23,7 +23,7 @@ const db = openDatabase(join(dataDir, "stocknock.db"));
 const services = createServices({
   db,
   clock: systemClock,
-  version: process.env.APP_VERSION ?? "dev",
+  version: (process.env.APP_VERSION ?? "dev").replace(/^v/, ""),
   notifier: new Apprise({
     python: process.env.APPRISE_PYTHON ?? "python3",
     script: fileURLToPath(new URL("../bridge/apprise_bridge.py", import.meta.url)),

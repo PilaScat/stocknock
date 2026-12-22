@@ -1,0 +1,14 @@
+*
+!package.json
+!package-lock.json
+!.npmrc
+!requirements.txt
+!tsconfig.json
+!tsconfig.build.json
+!scripts/build-web.mjs
+!src/
+!assets/
+!bridge/
+!LICENSE
+!NOTICE
+!docker-entrypoint.sh

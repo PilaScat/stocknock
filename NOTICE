@@ -1,0 +1,29 @@
+Stocknock
+Copyright (c) 2026 Filippo Scatigna (PilaScat)
+
+Stocknock is not affiliated with, endorsed by or sponsored by Ubiquiti Inc.
+Ubiquiti and UniFi are trademarks of Ubiquiti Inc., named here only to say
+which store the app reads.
+
+Third-party notices
+
+IBM Plex Sans and IBM Plex Mono (https://github.com/IBM/plex), Copyright (c)
+IBM Corp., are released under the SIL Open Font License 1.1. The app serves
+the license at /assets/plex-license.txt.
+
+The icons in src/web/icon-set.ts come from Lucide (https://lucide.dev),
+Copyright (c) Lucide Contributors, released under the ISC License.
+
+The npm packages in the image keep their licenses in /app/node_modules.
+
+The Docker image also contains Python (https://www.python.org), Copyright
+(c) Python Software Foundation, released under the PSF License, and these
+packages, whose licenses are in /opt/apprise/lib/python*/site-packages:
+
+- Apprise (https://github.com/caronc/apprise), Copyright (c) Chris Caron,
+  BSD 2-Clause;
+- click, idna, Markdown and oauthlib, BSD 3-Clause;
+- charset-normalizer, PyYAML and urllib3, MIT;
+- requests, Apache License 2.0;
+- requests-oauthlib, ISC;
+- certifi, Mozilla Public License 2.0.

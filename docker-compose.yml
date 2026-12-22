@@ -1,0 +1,18 @@
+services:
+  stocknock:
+    image: ghcr.io/pilascat/stocknock:latest
+    container_name: stocknock
+    ports:
+      - "8791:8791"
+    volumes:
+      - ./data:/data
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/London
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
