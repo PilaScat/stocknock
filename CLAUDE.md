@@ -12,9 +12,9 @@ Esempi, test, documenti e screenshot usano ordini e prodotti inventati, mai un o
 
 ## Store
 
-- Le richieste allo store passano solo da `StoreReader` e dal `Pacer`: mai un `fetch` diretto altrove, mai richieste in parallelo sullo stesso store.
+- Le richieste allo store passano solo da `StoreClient`, che usa il `Pacer`: mai un `fetch` diretto altrove, mai richieste in parallelo sullo stesso store.
 - `npm test` non esce in rete. `npm run test:live` legge i quattro store veri: si lancia quando cambia `src/store/`, non a ogni modifica.
-- La richiesta di prenotazione della merce non si usa.
+- La richiesta di prenotazione della merce non si usa. Un link al carrello si controlla senza browser: la pagina di pagamento prenota da sola.
 
 ## Prima di dire che è fatto
 

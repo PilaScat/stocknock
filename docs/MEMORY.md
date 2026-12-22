@@ -25,6 +25,17 @@ Measured on 22/12/2026. None of this is an official API.
 - **Some product pages redirect to a longer address** (`category/…/collections/…/products/<slug>`), with status 200 and `__N_REDIRECT` in the body. The redirect is followed only to the page of the same product; any other one means that the product is gone.
 - **`PARSER_VERSION`** goes up when the parser reads something new: without it, a 304 would keep the old rows forever.
 
+## Cart link
+
+Measured on 22/12/2026 on the four stores.
+
+- **How it is made**: a POST to `https://ecomm.svc.ui.com/graphql` with the mutation `storefrontCreateCheckout` and the `id` of each variant, which is in the category pages. No login and no key. The answer has the id of the cart, and the link is `<store>/en/checkout/<id>`.
+- **Whoever opens the link gets a copy of the cart**, under a new id, so nobody sees the email or the address typed by someone else.
+- **The link opens the payment page**, and there the site itself holds the items for about seven minutes. The app never asks for that hold.
+- **Only what is in stock goes in.** The message names what is left out, also when the store puts in fewer pieces than asked.
+- **A cart is created when the order is shared, never in a round.** It is used again for an hour if the contents are the same, so changing the prices in the preview does not create another one. It was still good after eight hours; how long it lasts was not measured.
+- **If the store refuses or changes this API**, the message goes without the link, and the rounds do not slow down for it.
+
 ## Orders and alerts
 
 - **Ready** means that every item that is not optional has at least one accepted variant in stock. An order with only optional items, or none, is never ready.
