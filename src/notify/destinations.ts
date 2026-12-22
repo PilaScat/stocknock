@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Database } from "../db/database.js";
-import { secretsIn, type Notifier } from "./apprise.js";
+import { copyFor, type Locale } from "../i18n/index.js";
+import { secretsIn, type Notifier, type SendResult } from "./apprise.js";
 
 export interface Destination {
   id: number;
@@ -52,6 +53,10 @@ export class Destinations {
     if (!check.ok) throw new DestinationError(check.error);
     if (this.#rows().some((row) => row.name === name)) throw new DestinationError(`There is already a destination called ${name}`);
     return Number(this.#db.prepare("INSERT INTO destinations (name, url) VALUES (?, ?)").run(name, url).lastInsertRowid);
+  }
+
+  sendTest(id: number, locale: Locale): Promise<SendResult> {
+    return this.#notifier.send(this.url(id), copyFor(locale).testMessage);
   }
 
   remove(id: number): void {

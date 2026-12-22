@@ -48,7 +48,9 @@ describe.skipIf(!python)("the real Apprise", () => {
     clock.advance(MINUTE);
     await outbox.deliver();
     await outbox.deliver();
+    expect(await destinations.sendTest(id, "it")).toEqual({ ok: true });
     server.close();
+    expect(received.pop()?.title).toBe("Stocknock: messaggio di prova");
     expect(received.map(({ title, message: body }) => ({ title, body }))).toEqual([message]);
     expect(outbox.waiting()).toEqual([]);
   });

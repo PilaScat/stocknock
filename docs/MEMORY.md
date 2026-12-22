@@ -32,6 +32,8 @@ Measured on 22/12/2026. None of this is an official API.
 - **An alert compares two snapshots** of the order: the one saved after the last round and the one of now. The first snapshot of an item gives no alert. A round that stops halfway is compared too, because the pages it read are good.
 - **An edit compares first, then takes a new snapshot**: what the store changed before the edit is still told, what the edit itself changes is not.
 - **The snapshot and the messages are saved in the same transaction**, so a restart neither loses nor repeats an alert. A message leaves the outbox only when Apprise says it went; until then it is tried again, at most every hour, and the later ones for the same destination wait their turn.
+- **A deleted order is gone for good**, in any state. A message already in the outbox still goes, because the outbox does not know its order.
+- **A test message skips the outbox**: whoever asks for it sees at once whether it went.
 - **VAT** is worked out on the total of the order, so the sum of the lines with VAT can differ by a cent.
 - **Apprise addresses hold tokens**: they reach Python through stdin, because the arguments of a process can be read by others. They are in clear text in the database, whose file only its owner can read, and they never appear in the log or in an export.
 - **SKUs can contain spaces** (`UACC-G4 Doorbell Pro PoE-Gang Box`), so a pasted line is first tried whole and only then as name and quantity. 41 short names of the EU store belong to two SKUs, one for each plug: there the app asks which one.

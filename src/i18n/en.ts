@@ -38,6 +38,7 @@ export const en = {
     total: (total: string, basis: string) => `Total ${total}, ${basis}`,
     totalMoved: (from: string, to: string, basis: string) => `Total from ${from} to ${to}, ${basis}`,
   },
+  testMessage: { title: "Stocknock: test message", body: "The alerts of your orders arrive here" },
   share: {
     heading: (order: string, store: string) => `${order}, UniFi store ${store}`,
     optional: "optional",

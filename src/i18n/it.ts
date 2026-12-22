@@ -36,6 +36,7 @@ export const it: Copy = {
     total: (total, basis) => `Totale ${total}, ${basis}`,
     totalMoved: (from, to, basis) => `Totale da ${from} a ${to}, ${basis}`,
   },
+  testMessage: { title: "Stocknock: messaggio di prova", body: "Gli avvisi dei tuoi ordini arrivano qui" },
   share: {
     heading: (order, store) => `${order}, store UniFi ${store}`,
     optional: "facoltativo",
