@@ -4,6 +4,7 @@ import { MIGRATIONS } from "./migrations.js";
 export type Database = DatabaseSync;
 
 export function transaction<T>(db: Database, work: () => T): T {
+  if (db.isTransaction) return work();
   db.exec("BEGIN IMMEDIATE");
   try {
     const result = work();

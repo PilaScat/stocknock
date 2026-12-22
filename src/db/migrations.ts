@@ -24,6 +24,7 @@ export const MIGRATIONS: readonly string[] = [
   CREATE TABLE catalog (
     store TEXT NOT NULL,
     sku TEXT NOT NULL,
+    display_sku TEXT NOT NULL,
     product_slug TEXT NOT NULL,
     variant_slug TEXT NOT NULL,
     title TEXT NOT NULL,
@@ -64,5 +65,65 @@ export const MIGRATIONS: readonly string[] = [
     read_at INTEGER NOT NULL,
     PRIMARY KEY (store, country)
   ) STRICT;
+  `,
+  `
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    store TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'purchased', 'archived')),
+    vat INTEGER NOT NULL,
+    country TEXT,
+    alerts TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    purchase TEXT,
+    snapshot TEXT
+  ) STRICT;
+
+  CREATE TABLE order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    optional INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX items_by_order ON order_items (order_id);
+
+  CREATE TABLE item_choices (
+    item_id INTEGER NOT NULL REFERENCES order_items (id) ON DELETE CASCADE,
+    rank INTEGER NOT NULL,
+    sku TEXT NOT NULL,
+    multiplier INTEGER NOT NULL CHECK (multiplier > 0),
+    PRIMARY KEY (item_id, rank),
+    UNIQUE (item_id, sku)
+  ) STRICT;
+
+  CREATE TABLE destinations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    url TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE order_destinations (
+    order_id INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    destination_id INTEGER NOT NULL REFERENCES destinations (id) ON DELETE CASCADE,
+    PRIMARY KEY (order_id, destination_id)
+  ) STRICT;
+
+  CREATE TABLE outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    destination_id INTEGER NOT NULL REFERENCES destinations (id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_at INTEGER NOT NULL,
+    last_error TEXT
+  ) STRICT;
+  CREATE INDEX outbox_by_destination ON outbox (destination_id, id);
   `,
 ];

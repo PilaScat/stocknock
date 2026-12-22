@@ -3,7 +3,7 @@ import { PARSER_VERSION, type CatalogEntry } from "./pages.js";
 import type { PagePath, StoreId } from "./regions.js";
 import { UNLISTED } from "./status.js";
 
-export interface CatalogItem extends Omit<CatalogEntry, "displaySku" | "soldOutAt"> {
+export interface CatalogItem extends Omit<CatalogEntry, "soldOutAt"> {
   store: StoreId;
   seenAt: number;
 }
@@ -16,6 +16,7 @@ export interface HistoryPoint {
 interface CatalogRow {
   store: StoreId;
   sku: string;
+  display_sku: string;
   product_slug: string;
   variant_slug: string;
   title: string;
@@ -35,6 +36,7 @@ function itemOf(row: CatalogRow): CatalogItem {
   return {
     store: row.store,
     sku: row.sku,
+    displaySku: row.display_sku,
     productSlug: row.product_slug,
     variantSlug: row.variant_slug,
     title: row.title,
@@ -69,6 +71,15 @@ export class Catalog {
   find(store: StoreId, sku: string): CatalogItem | null {
     const row = this.#db.prepare("SELECT * FROM catalog WHERE store = ? AND sku = ?").get(store, sku) as unknown as CatalogRow | undefined;
     return row ? itemOf(row) : null;
+  }
+
+  named(store: StoreId, name: string): CatalogItem[] {
+    const bySku = this.#listed(store, "lower(sku) = lower(?)", name);
+    return bySku.length > 0 ? bySku : this.#listed(store, "lower(display_sku) = lower(?)", name);
+  }
+
+  ofProduct(store: StoreId, productSlug: string): CatalogItem[] {
+    return this.#listed(store, "product_slug = lower(?)", productSlug);
   }
 
   search(store: StoreId, query: string, limit = 50): CatalogItem[] {
@@ -159,15 +170,21 @@ export class Catalog {
     });
   }
 
+  #listed(store: StoreId, condition: string, value: string): CatalogItem[] {
+    const rows = this.#db.prepare(`SELECT * FROM catalog WHERE store = ? AND status <> ? AND ${condition} ORDER BY sku`).all(store, UNLISTED, value);
+    return (rows as unknown as CatalogRow[]).map(itemOf);
+  }
+
   #save(store: StoreId, entry: CatalogEntry, at: number): void {
     this.#db
       .prepare(
-        `INSERT OR REPLACE INTO catalog (store, sku, product_slug, variant_slug, title, variant, image_url, currency, price, surcharge,
-          regular_price, quantity_discount, status, restock_on, seen_at, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO catalog (store, sku, display_sku, product_slug, variant_slug, title, variant, image_url, currency, price, surcharge,
+          regular_price, quantity_discount, status, restock_on, seen_at, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         store,
         entry.sku,
+        entry.displaySku,
         entry.productSlug,
         entry.variantSlug,
         entry.title,
