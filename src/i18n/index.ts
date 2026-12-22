@@ -30,8 +30,7 @@ export function formatDate(at: number, locale: Locale, timeZone?: string): strin
 export function formatMoment(at: number, now: number, locale: Locale, timeZone?: string): string {
   const time = new Intl.DateTimeFormat(INTL_LOCALES[locale], { timeZone, hour: "2-digit", minute: "2-digit" }).format(at);
   if (dayOf(at, timeZone) === dayOf(now, timeZone)) return time;
-  const day = new Intl.DateTimeFormat(INTL_LOCALES[locale], { timeZone, day: "numeric", month: "short" }).format(at);
-  return `${time}, ${day}`;
+  return `${time}, ${formatShortDay(at, locale, timeZone)}`;
 }
 
 export function formatShortDay(at: number, locale: Locale, timeZone?: string): string {

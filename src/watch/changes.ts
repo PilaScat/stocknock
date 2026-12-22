@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Line, OrderSummary } from "../orders/summary.js";
-import type { CatalogItem } from "../store/catalog.js";
+import { unitPrice } from "../store/catalog.js";
 import { UNLISTED } from "../store/status.js";
 
 const itemSnapshot = z.object({
@@ -58,7 +58,10 @@ function isReadyKnown({ lines }: OrderSummary, items: Snapshot["items"]): boolea
 }
 
 function itemSnapshotOf(line: Line, availability: ItemSnapshot["availability"], today: string, before: ItemSnapshot | undefined): ItemSnapshot {
-  const prices = line.choices.flatMap(({ sku, entry }) => unitPrice(entry).map((price) => [sku, price] as const));
+  const prices = line.choices.flatMap(({ sku, entry }) => {
+    const price = entry && unitPrice(entry);
+    return price === null ? [] : [[sku, price] as const];
+  });
   const passed = isPassed(line, today) ? line.restockOn : (before?.passed ?? null);
   return { availability, restockOn: line.restockOn, passed, prices: { ...before?.prices, ...Object.fromEntries(prices) } };
 }
@@ -96,9 +99,6 @@ function restockChange(line: Line, before: ItemSnapshot, today: string): ItemCha
 
 function priceChange(line: Line, before: ItemSnapshot): ItemChange[] {
   const from = before.prices[line.pick.sku];
-  return unitPrice(line.pick.entry).flatMap((to) => (from === undefined || from === to ? [] : [{ kind: "price", line, from, to }]));
-}
-
-function unitPrice(entry: CatalogItem | null): number[] {
-  return entry === null || entry.price === null ? [] : [entry.price + entry.surcharge];
+  const to = line.pick.entry && unitPrice(line.pick.entry);
+  return from === undefined || to === null || from === to ? [] : [{ kind: "price", line, from, to }];
 }

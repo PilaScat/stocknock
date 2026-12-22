@@ -79,11 +79,10 @@ export function Group({ legend, children }: { legend: string; children: Child })
   );
 }
 
-export function Panel({ title, id, hint, children, class: extra }: { title?: string; id?: string; hint?: Child; children: Child; class?: string }) {
+export function Panel({ title, children, class: extra }: { title?: string; children: Child; class?: string }) {
   return (
-    <section id={id} class={cx("rounded-xl border bg-card p-5 sm:p-6", extra)}>
+    <section class={cx("rounded-xl border bg-card p-5 sm:p-6", extra)}>
       {title ? <h2 class="text-lg font-medium">{title}</h2> : null}
-      {hint ? <p class="mt-1 text-sm text-ink-2">{hint}</p> : null}
       <div class={title ? "mt-5" : undefined}>{children}</div>
     </section>
   );

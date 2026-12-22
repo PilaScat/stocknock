@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import type { AlertToggles, Order } from "../../orders/model.js";
 import type { Services } from "../../services.js";
 import { Button, Check, Confirm, Group, LinkButton, PageHead, Panel, linkClass } from "../components.js";
+import { download } from "../download.js";
 import { attempt, background, numberParam, page, setFlash, textsOf, type Ctx, type Env } from "../http.js";
 import { OrderFields, readOrderForm } from "../parts/order-fields.js";
 import { OrderTable } from "../parts/order-table.js";
@@ -9,7 +10,6 @@ import { PortPanel } from "../parts/port.js";
 import { stateLine } from "../parts/state-line.js";
 import { StoreLine, reloadDelay } from "../parts/store-line.js";
 import { Timeline } from "../parts/timeline.js";
-import { download } from "./orders.js";
 
 const ALERT_KINDS = ["ready", "items", "restock", "price"] as const satisfies readonly (keyof AlertToggles)[];
 

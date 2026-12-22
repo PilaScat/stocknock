@@ -81,6 +81,10 @@ export class Orders {
     return this.list("open").filter((order) => order.store === store);
   }
 
+  openStores(): StoreId[] {
+    return [...new Set(this.list("open").map(({ store }) => store))];
+  }
+
   get(id: number): Order {
     const row = this.#db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as unknown as OrderRow | undefined;
     if (!row) throw new OrderError("missing", `No order ${id}`);
@@ -121,10 +125,6 @@ export class Orders {
         .prepare("UPDATE orders SET name = ?, vat = ?, country = ?, alerts = ? WHERE id = ?")
         .run(name, vat ? 1 : 0, country, JSON.stringify(next.alerts), id);
     });
-  }
-
-  addItem(id: number, item: ItemInput): Order {
-    return this.#edit(id, () => this.#insertItem(id, item));
   }
 
   addItems(id: number, items: readonly ItemInput[]): Order {

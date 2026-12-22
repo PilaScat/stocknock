@@ -1,3 +1,4 @@
+import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { html } from "hono/html";
@@ -25,6 +26,16 @@ const MAX_FLASH = 600;
 
 export function isSecure(c: Ctx): boolean {
   return c.req.header("x-forwarded-proto") === "https" || (c.req.header("origin") ?? c.req.url).startsWith("https:");
+}
+
+export function addressOf(c: Ctx, trustProxy: boolean): string {
+  const forwarded = trustProxy ? c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() : undefined;
+  if (forwarded) return forwarded;
+  try {
+    return getConnInfo(c).remote.address ?? "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 
 export function sessionToken(c: Ctx): string | undefined {

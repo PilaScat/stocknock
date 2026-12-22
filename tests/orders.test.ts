@@ -75,7 +75,7 @@ describe("orders", () => {
     world.order([one("DOOR-S-EU")]);
     await world.next();
     expect(world.orders.summary(world.orders.get(id))).toMatchObject({ ready: true, totals: { gross: 4_270 } });
-    expect(() => world.orders.addItem(id, one("EYE-T-B"))).toThrow("Only an open order can change");
+    expect(() => world.orders.addItems(id, [one("EYE-T-B")])).toThrow("Only an open order can change");
     expect(world.orders.archive(id).state).toBe("archived");
     expect(world.orders.list("archived")).toHaveLength(1);
     expect(world.orders.reopen(id)).toMatchObject({ state: "open", purchase: null });
@@ -89,9 +89,9 @@ describe("orders", () => {
     expect(() => world.order([], { name: "  " })).toThrow();
     expect(() => world.orders.get(99)).toThrow("No order 99");
     expect(() => world.orders.removeItem(id, 99)).toThrow("No item 99");
-    expect(() => world.orders.addItem(id, { choices: [{ sku: "A" }, { sku: "A" }] })).toThrow("twice");
-    expect(() => world.orders.addItem(id, { choices: [] })).toThrow();
-    expect(() => world.orders.addItem(id, { ...one("A"), quantity: 0 })).toThrow();
+    expect(() => world.orders.addItems(id, [{ choices: [{ sku: "A" }, { sku: "A" }] }])).toThrow("twice");
+    expect(() => world.orders.addItems(id, [{ choices: [] }])).toThrow();
+    expect(() => world.orders.addItems(id, [{ ...one("A"), quantity: 0 }])).toThrow();
     expect(() => world.order(Array.from({ length: 301 }, () => one("DOOR-S-EU")))).toThrow("up to 300 items");
     expect(world.orders.list()).toHaveLength(1);
   });

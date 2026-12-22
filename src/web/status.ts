@@ -17,7 +17,7 @@ export function statusOf({ orders, schedule, outbox, version }: Services): Recor
       currency,
     };
   });
-  const stores = [...new Set(open.map(({ store }) => store))].map((store) => {
+  const stores = orders.openStores().map((store) => {
     const { lastReadAt, lastError } = schedule.state(store);
     return { store, lastReadAt: isoOrNull(lastReadAt), nextCheckAt: isoOrNull(schedule.nextAt(store, "timer")), problem: lastError };
   });

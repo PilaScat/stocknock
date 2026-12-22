@@ -8,6 +8,10 @@ export interface CatalogItem extends Omit<CatalogEntry, "soldOutAt"> {
   seenAt: number;
 }
 
+export function unitPrice({ price, surcharge }: CatalogItem): number | null {
+  return price === null ? null : price + surcharge;
+}
+
 export interface HistoryPoint {
   at: number;
   status: string;
@@ -71,6 +75,10 @@ export class Catalog {
   find(store: StoreId, sku: string): CatalogItem | null {
     const row = this.#db.prepare("SELECT * FROM catalog WHERE store = ? AND sku = ?").get(store, sku) as unknown as CatalogRow | undefined;
     return row ? itemOf(row) : null;
+  }
+
+  isEmpty(store: StoreId): boolean {
+    return this.#db.prepare("SELECT 1 FROM catalog WHERE store = ? LIMIT 1").get(store) === undefined;
   }
 
   named(store: StoreId, name: string): CatalogItem[] {

@@ -55,5 +55,5 @@ function lineText(line: Line, order: Order, copy: Copy, locale: Locale, amount: 
   const name = price === null ? countedName(line.pick) : `${countedName(line.pick)}: ${price}`;
   const { entry } = line.pick;
   const text = notes.length > 0 ? `${name} (${notes.join(", ")})` : name;
-  return entry === null ? text : `${text}\n${productUrl(order.store, entry.productSlug, entry.variantSlug)}`;
+  return entry === null ? text : `${text}\n${productUrl(entry)}`;
 }

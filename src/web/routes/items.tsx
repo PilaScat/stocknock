@@ -4,7 +4,7 @@ import { MAX_QUANTITY, type Choice, type Order, type OrderItem } from "../../ord
 import { OrderError } from "../../orders/orders.js";
 import { readPasted, type PastedLine } from "../../orders/paste.js";
 import type { Services } from "../../services.js";
-import type { CatalogItem } from "../../store/catalog.js";
+import { unitPrice, type CatalogItem } from "../../store/catalog.js";
 import { productUrl } from "../../store/regions.js";
 import { isPurchasable } from "../../store/status.js";
 import { Button, Check, Confirm, Field, Icon, LinkButton, PageHead, Panel, areaClass, boxClass, inputClass } from "../components.js";
@@ -23,12 +23,13 @@ function nameOf(entry: CatalogItem): string {
 function EntryText({ entry, view, note }: { entry: CatalogItem; view: View; note?: string | null }) {
   const { order } = view.copy.ui;
   const state = isPurchasable(entry.status) ? order.availableState : order.legend.off;
+  const price = unitPrice(entry);
   return (
     <span class="min-w-0 flex-1">
       <span class="block font-medium break-words">{nameOf(entry)}</span>
       <span class="block font-mono text-[13px] break-words text-ink-2">{entry.displaySku}</span>
       <span class="block text-sm text-ink-2">
-        {sentence(state, entry.price === null || entry.currency === null ? null : money(view, entry.price + entry.surcharge, entry.currency), note)}
+        {sentence(state, price === null || entry.currency === null ? null : money(view, price, entry.currency), note)}
       </span>
     </span>
   );
@@ -65,7 +66,7 @@ function addPage(c: Ctx, services: Services, order: Order) {
   const view = c.get("view");
   const { ui } = view.copy;
   const query = c.req.query("q") ?? "";
-  const isReadable = services.schedule.state(order.store).lastReadAt !== null || services.catalog.search(order.store, "u", 1).length > 0;
+  const isReadable = !services.catalog.isEmpty(order.store);
   return page(
     c,
     { title: ui.add.title, section: "orders", reloadAfterMs: isReadable ? undefined : reloadDelay([order.store], services) },
@@ -198,7 +199,7 @@ function itemPage(c: Ctx, services: Services, order: Order, item: OrderItem) {
     { title: ui.item.title, section: "orders" },
     <>
       <PageHead title={first ? nameOf(first) : (item.choices[0]?.sku ?? "")} back={{ href: `/orders/${order.id}#item-${item.id}`, label: order.name }}>
-        {first ? <LinkButton href={productUrl(order.store, first.productSlug, first.variantSlug)} target="_blank" rel="noopener noreferrer" look="quiet" icon="externalLink" label={ui.item.store} /> : null}
+        {first ? <LinkButton href={productUrl(first)} target="_blank" rel="noopener noreferrer" look="quiet" icon="externalLink" label={ui.item.store} /> : null}
       </PageHead>
       <Panel class="max-w-[760px]">
         <form method="post" action={action} class="flex flex-col gap-6">

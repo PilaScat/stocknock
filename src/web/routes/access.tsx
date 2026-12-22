@@ -1,5 +1,4 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
-import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Child } from "hono/jsx";
 import type { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -8,7 +7,7 @@ import { MAX_PASSWORD, MIN_PASSWORD } from "../../access/passwords.js";
 import { SECOND } from "../../clock.js";
 import type { Services } from "../../services.js";
 import { Button, Field, inputClass } from "../components.js";
-import { endSession, isSecure, page, problemText, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
+import { addressOf, endSession, isSecure, page, problemText, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
 import type { View } from "../view.js";
 
 const CHALLENGE_COOKIE = "stocknock_challenge";
@@ -91,27 +90,17 @@ function loginPage(c: Ctx, hasPasskeys: boolean, problem: string | null, status:
   );
 }
 
-export function addressOf(c: Ctx, trustProxy: boolean): string {
-  const forwarded = trustProxy ? c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() : undefined;
-  if (forwarded) return forwarded;
-  try {
-    return getConnInfo(c).remote.address ?? "unknown";
-  } catch {
-    return "unknown";
-  }
-}
-
-export function setChallenge(c: Ctx, challenge: string): void {
+function setChallenge(c: Ctx, challenge: string): void {
   setCookie(c, CHALLENGE_COOKIE, challenge, { path: "/", httpOnly: true, sameSite: "Strict", secure: isSecure(c), maxAge: CHALLENGE_MS / SECOND });
 }
 
-export function takeChallenge(c: Ctx): string | undefined {
+function takeChallenge(c: Ctx): string | undefined {
   const challenge = getCookie(c, CHALLENGE_COOKIE);
   deleteCookie(c, CHALLENGE_COOKIE, { path: "/" });
   return challenge;
 }
 
-export function originOf(c: Ctx): string {
+function originOf(c: Ctx): string {
   return c.req.header("origin") ?? new URL(c.req.url).origin;
 }
 

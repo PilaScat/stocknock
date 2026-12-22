@@ -2,6 +2,7 @@ import { formatPercent } from "../../i18n/index.js";
 import { choiceName, lineName, priceBasis, stateLabel } from "../../orders/labels.js";
 import type { Order } from "../../orders/model.js";
 import type { Line, OrderSummary, PricedChoice } from "../../orders/summary.js";
+import { unitPrice } from "../../store/catalog.js";
 import { productUrl } from "../../store/regions.js";
 import { Icon } from "../components.js";
 import { cx, money, sentence, type View } from "../view.js";
@@ -17,7 +18,8 @@ function ItemRow({ line, position, order, view }: { line: Line; position: number
   const { entry, sku, pieces } = line.pick;
   const total = line.base === null ? null : line.base + line.surcharge;
   const amount = (cents: number) => money(view, cents, entry?.currency ?? "EUR");
-  const unit = entry === null || entry.price === null ? null : amount(entry.price + entry.surcharge);
+  const price = entry && unitPrice(entry);
+  const unit = price === null ? null : amount(price);
   const others = line.choices.filter((choice) => choice.sku !== sku);
   const first = line.choices[0];
   const state = portState(line);
@@ -37,7 +39,7 @@ function ItemRow({ line, position, order, view }: { line: Line; position: number
       <td role="cell" class={cx(CELL, "min-w-0")}>
         <p class="font-medium break-words">
           {entry ? (
-            <a href={productUrl(order.store, entry.productSlug, entry.variantSlug)} target="_blank" rel="noopener noreferrer" class="underline-offset-4 hover:underline">
+            <a href={productUrl(entry)} target="_blank" rel="noopener noreferrer" class="underline-offset-4 hover:underline">
               {choiceName(line.pick)}
             </a>
           ) : (

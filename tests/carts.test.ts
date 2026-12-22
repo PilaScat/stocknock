@@ -44,7 +44,7 @@ Non sono nel carrello: Eye Turret, White; NOT-THERE
     world.orders.update(id, { name: "Shop" });
     await linkFor(world.orders.get(id));
     expect(world.store.carts).toHaveLength(1);
-    world.orders.addItem(id, one("EYE-T-B"));
+    world.orders.addItems(id, [one("EYE-T-B")]);
     await linkFor(world.orders.get(id));
     expect(world.store.carts).toHaveLength(2);
     world.clock.advance(HOUR);

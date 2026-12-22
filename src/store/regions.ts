@@ -70,6 +70,6 @@ export function cartUrl(store: StoreId, cartId: string): string {
   return `${homeUrl(store)}/checkout/${encodeURIComponent(cartId)}`;
 }
 
-export function productUrl(store: StoreId, productSlug: string, variantSlug: string): string {
+export function productUrl({ store, productSlug, variantSlug }: { store: StoreId; productSlug: string; variantSlug: string }): string {
   return `${homeUrl(store)}/products/${encodeURIComponent(productSlug)}?${new URLSearchParams({ variant: variantSlug }).toString()}`;
 }

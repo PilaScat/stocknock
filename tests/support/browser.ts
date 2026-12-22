@@ -23,6 +23,7 @@ const FLAGS = [
   "--disable-component-update",
   "--disable-sync",
   "--lang=en",
+  "--host-resolver-rules=MAP plain-http.test localhost",
 ];
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const POLL_MS = 50;

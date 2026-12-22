@@ -29,8 +29,7 @@ export class Watcher {
 
   async tick(): Promise<void> {
     const { orders, schedule, clock, outbox, log } = this.#options;
-    const stores = [...new Set(orders.list("open").map(({ store }) => store))];
-    const due = stores.filter((store) => clock.now() >= schedule.nextAt(store, "timer"));
+    const due = orders.openStores().filter((store) => clock.now() >= schedule.nextAt(store, "timer"));
     const jobs = [...due.map((store) => this.check(store, "timer")), outbox.deliver()];
     for (const result of await Promise.allSettled(jobs)) {
       if (result.status === "rejected") log.error("tick failed", { error: result.reason });

@@ -72,7 +72,7 @@ describe("regions", () => {
     expect(dataUrl("eu", "b1", "category/a/collections/b/products/c")).toBe(
       "https://eu.store.ui.com/_next/data/b1/eu/en/category/a/collections/b/products/c.json?store=eu&language=en&category=a&collection=b&product=c",
     );
-    expect(productUrl("eu", "door-sensor", "door-s-eu")).toBe("https://eu.store.ui.com/eu/en/products/door-sensor?variant=door-s-eu");
+    expect(productUrl({ store: "eu", productSlug: "door-sensor", variantSlug: "door-s-eu" })).toBe("https://eu.store.ui.com/eu/en/products/door-sensor?variant=door-s-eu");
   });
 
   it("knows its stores", () => {

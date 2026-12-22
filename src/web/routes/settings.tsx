@@ -9,10 +9,10 @@ import { MAX_PASSKEY_NAME } from "../../access/passkeys.js";
 import { MAX_PASSWORD } from "../../access/passwords.js";
 import { DestinationError, MAX_ADDRESS, MAX_DESTINATION_NAME } from "../../notify/destinations.js";
 import { Button, Confirm, Field, LinkButton, PageHead, Panel, boxClass, inputClass, linkClass } from "../components.js";
-import { attempt, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
+import { addressOf, attempt, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
+import { ImportForm } from "../parts/import-form.js";
 import { cx, date, type View } from "../view.js";
-import { PasswordFields, addressOf, passkeyRoutes } from "./access.js";
-import { ImportForm } from "./orders.js";
+import { PasswordFields, passkeyRoutes } from "./access.js";
 
 const FORMATS_PAGE = "https://appriseit.com/services/";
 const MIN_MINUTES = MIN_INTERVAL_MS / MINUTE;

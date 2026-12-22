@@ -70,7 +70,7 @@ function changeText(change: ItemChange, order: Order, copy: Copy, locale: Locale
   const name = choice.pieces === 1 ? choiceName(choice) : countedName(choice);
   const day = (date: string) => formatDay(date, locale);
   const withLink = (text: string) =>
-    entry === null ? text : `${text}\n${productUrl(order.store, entry.productSlug, entry.variantSlug)}`;
+    entry === null ? text : `${text}\n${productUrl(entry)}`;
   switch (change.kind) {
     case "available":
       return withLink(copy.alerts.available([name, statusLabel(choice, copy)].filter(Boolean).join(", ")));

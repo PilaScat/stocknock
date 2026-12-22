@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const allowed = new Set(["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "0BSD", "MPL-2.0"]);
-const exceptions = new Map();
 
 function runtimeTree() {
   const args = ["ls", "--omit=dev", "--all", "--json"];
@@ -40,7 +39,7 @@ function isAllowed(license) {
 
 const packages = collect(runtimeTree());
 const rows = [...packages].map(([name, path]) => ({ name, license: licenseOf(path) }));
-const refused = rows.filter(({ name, license }) => !isAllowed(license) && exceptions.get(name) !== license);
+const refused = rows.filter(({ license }) => !isAllowed(license));
 
 for (const { name, license } of rows) console.log(`${license.padEnd(16)} ${name}`);
 console.log(`\n${rows.length} runtime packages, ${refused.length} with a license that is not allowed`);

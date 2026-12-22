@@ -78,6 +78,20 @@ describe("access", () => {
     await page.open(`${base}/settings`);
     expect(await page.text()).toContain("last used on 22 Dec 2026");
   });
+
+  it("says why there is no passkey button without HTTPS", async () => {
+    new Visitor(world).signedIn();
+    world.db.exec("INSERT INTO passkeys (credential_id, public_key, counter, transports, origin, name, created_at) VALUES ('x', x'00', 0, '[]', 'https://plain-http.test', 'Phone', 0)");
+    const plain = base.replace("localhost", "plain-http.test");
+    const visit = await browser.page(plain);
+    await visit.open(`${plain}/login`);
+    expect(await visit.text()).toContain("Passkeys need HTTPS, or localhost");
+    expect(await visit.text()).not.toContain("Use a passkey");
+    await visit.close();
+    await page.open(`${base}/login`);
+    expect(await page.text()).toContain("Use a passkey");
+    expect(await page.text()).not.toContain("Passkeys need HTTPS");
+  });
 });
 
 describe("orders", () => {

@@ -1,14 +1,16 @@
 import type { Hono } from "hono";
 import { ORDER_STATES, type Order, type OrderState } from "../../orders/model.js";
 import type { OrderSummary } from "../../orders/summary.js";
-import { exportOrders, importOrders } from "../../orders/transfer.js";
+import { importOrders } from "../../orders/transfer.js";
 import type { Services } from "../../services.js";
 import { isStoreId, type StoreId } from "../../store/regions.js";
-import { Button, Field, LinkButton, PageHead, Panel } from "../components.js";
+import { Button, LinkButton, PageHead, Panel } from "../components.js";
 import { attempt, background, page, problemText, setFlash, textOf, type Ctx, type Env } from "../http.js";
+import { download } from "../download.js";
 import { OrderFields, readOrderForm, type OrderFormValues } from "../parts/order-fields.js";
 import { PortRow } from "../parts/port.js";
 import { stateLine } from "../parts/state-line.js";
+import { ImportForm } from "../parts/import-form.js";
 import { StoreLine, reloadDelay } from "../parts/store-line.js";
 import { cx, moment, money, type View } from "../view.js";
 
@@ -40,7 +42,7 @@ function ordersPage(c: Ctx, services: Services, state: OrderState) {
   const view = c.get("view");
   const { ui } = view.copy;
   const orders = services.orders.list(state);
-  const stores = [...new Set(services.orders.list("open").map(({ store }) => store))];
+  const stores = services.orders.openStores();
   const isOpenList = state === "open";
   return page(
     c,
@@ -105,39 +107,13 @@ function newOrderPage(c: Ctx, values: OrderFormValues, problem: string | null) {
   );
 }
 
-export function ImportForm({ view, back }: { view: View; back: string }) {
-  const { form } = view.copy.ui;
-  return (
-    <form method="post" action="/orders/import" enctype="multipart/form-data" class="flex w-full flex-col items-start gap-4">
-      <input type="hidden" name="back" value={back} />
-      <Field id="file" label={form.importHint} class="w-full">
-        <input
-          id="file"
-          name="file"
-          type="file"
-          accept="application/json,.json"
-          required
-          class="w-full text-sm text-ink-2 file:mr-3 file:h-9 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-edge file:bg-card file:px-3 file:text-sm file:font-medium file:text-ink"
-        />
-      </Field>
-      <Button icon="upload" label={form.importAction} />
-    </form>
-  );
-}
-
 function readStoreInBackground(services: Services, store: StoreId, country: string | null): void {
   const isFirstRead = services.schedule.state(store).catalogReadAt === null;
   if (isFirstRead) background(services, services.watcher.check(store, "manual"));
   else if (country !== null) background(services, services.tax.refresh(store, country));
 }
 
-export function download(c: Ctx, name: string, orders: readonly Order[]): Response {
-  c.header("cache-control", "no-store");
-  c.header("content-disposition", `attachment; filename="${name}.json"`);
-  return c.body(`${JSON.stringify(exportOrders(orders), null, 2)}\n`, 200, { "content-type": "application/json" });
-}
-
-export function backPage(form: FormData): string {
+function backPage(form: FormData): string {
   const back = textOf(form, "back");
   return BACK_PAGE.test(back) || back === "/orders/new" || back === "/settings" ? back : "/";
 }

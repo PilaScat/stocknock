@@ -146,7 +146,7 @@ describe("alerts", () => {
     set("EYE-T-W", inStock);
     world.clock.advance(DAY);
     await world.sync.round("eu", ["EYE-T-W"], "timer");
-    world.orders.addItem(id, one("DOOR-S-EU"));
+    world.orders.addItems(id, [one("DOOR-S-EU")]);
     await world.outbox.deliver();
     expect(world.notifier.sent.map(({ title }) => title)).toEqual(["Office: tutto disponibile"]);
   });
