@@ -13,6 +13,17 @@ The commands are in the [README](../README.md#quick-start). These points apply t
 
 To take the privileges of the start away from the container too, start it with the right user: `--user 99:100 --cap-drop=ALL`. The data folder must already belong to that user. With `--cap-drop=ALL` and no `--user` the container stops at once and writes the two possible fixes in the log.
 
+## Deploy on Unraid
+
+The template [stocknock.xml](https://github.com/PilaScat/unraid-templates/blob/main/stocknock/stocknock.xml) is in the [unraid-templates](https://github.com/PilaScat/unraid-templates) repo. Without Community Applications, copy it to `/boot/config/plugins/dockerMan/templates-user/my-stocknock.xml` and add the container from the Docker tab by choosing the template.
+
+- **Data path**: `/mnt/user/appdata/stocknock`. The direct path of the pool is fine too, for example `/mnt/cache/appdata/stocknock`. A folder under `/mnt` without a pool ends up in RAM and is lost at reboot.
+- **Owner**: `PUID` 99 and `PGID` 100 (nobody:users). Docker creates a missing folder as root, and the container gives it to them at start.
+- **Time zone**: Unraid passes its own.
+- **Template**: Unraid saves the values entered in `my-stocknock.xml`; copying the template of the repo over that file erases them. A new variable is added to the template in unraid-templates in the same round as the release that introduces it.
+
+[deploy/deploy.sh](../deploy/deploy.sh) downloads the template, if it is missing on the server, and publishes the app as the Tailscale service `svc:stocknock`: `UNRAID_HOST=root@tower sh deploy/deploy.sh`.
+
 ## HTTPS and reverse proxy
 
 Browsers allow passkeys, alerts on the device and installation as an app only over HTTPS, or on `localhost`. Any reverse proxy with a certificate is fine; Tailscale Serve is enough inside a tailnet:

@@ -52,6 +52,13 @@ Non affiliata a Ubiquiti Inc., né approvata o sponsorizzata da Ubiquiti Inc.
 
 ## Avvio rapido
 
+### Su Unraid
+
+1. Aprire la scheda **Apps**, cercare `stocknock` e premere **Install**.
+2. Il template propone già la cartella dei dati `/mnt/user/appdata/stocknock` e `PUID` 99 / `PGID` 100: basta premere **Apply**.
+
+I dettagli sono in [docs/operations.md](docs/operations.md#deploy-on-unraid).
+
 ### Con Docker
 
 ```sh
