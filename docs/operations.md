@@ -105,6 +105,8 @@ All of them can also be launched by hand.
 
 `PLATFORM` (default `linux/amd64`), `IMAGE`, `SMOKE_PORT` and `SKIP_BUILD=1`, for an image already built, change how it runs. With `PLATFORM=linux/arm64` on an amd64 machine the image is emulated and the RAM is not measured.
 
-## Images of the README
+## Images of the repository
 
-They are in `docs/img/`, at 1280×800 in the dark theme: `orders.png`, `order.png`, `history.png` and `share.png`. They come from a local server with an invented store, and the products are Lucide drawings: never a real order, never the pictures of Ubiquiti.
+`npm run images` makes them again in `docs/img/`, with Edge or Chrome: `orders.png`, `order.png`, `history.png` and `share.png` at 1280×800, and `social-preview.png` at 1280×640, whose source is `social-preview.html`. Orders and products are the invented ones of `tests/images/invented-store.ts`, drawn with Lucide: never a real order, never the pictures of Ubiquiti.
+
+The social preview is uploaded by hand from Settings → General → Social preview, because GitHub has no API for it. Its content stays 40 px from the edges: `social-preview.html#check` shows the border.
