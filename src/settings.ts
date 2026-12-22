@@ -1,0 +1,58 @@
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { MINUTE } from "./clock.js";
+import { transaction, type Database } from "./db/database.js";
+import { FALLBACK_LOCALE, LOCALES } from "./i18n/index.js";
+import { DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS } from "./store/schedule.js";
+
+const DAY_MINUTES = 24 * 60;
+
+const settingsSchema = z.object({
+  language: z.enum(LOCALES).catch(FALLBACK_LOCALE),
+  intervalMinutes: z.coerce
+    .number()
+    .int()
+    .min(MIN_INTERVAL_MS / MINUTE)
+    .max(DAY_MINUTES)
+    .catch(DEFAULT_INTERVAL_MS / MINUTE),
+});
+
+export type SettingsValues = z.infer<typeof settingsSchema>;
+
+export const settingsInput = z
+  .object({ language: z.enum(LOCALES), intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(DAY_MINUTES) })
+  .partial();
+
+export class Settings {
+  readonly #db: Database;
+
+  constructor(db: Database) {
+    this.#db = db;
+  }
+
+  values(): SettingsValues {
+    return settingsSchema.parse(Object.fromEntries(this.#db.prepare("SELECT key, value FROM settings").all().map(({ key, value }) => [key, value])));
+  }
+
+  save(input: z.input<typeof settingsInput>): void {
+    const values = settingsInput.parse(input);
+    transaction(this.#db, () => {
+      for (const [key, value] of Object.entries(values)) this.#set(key, String(value));
+    });
+  }
+
+  statusKey(): string {
+    const row = this.#db.prepare("SELECT value FROM settings WHERE key = 'statusKey'").get();
+    return row ? String(row.value) : this.renewStatusKey();
+  }
+
+  renewStatusKey(): string {
+    const key = randomBytes(24).toString("base64url");
+    this.#set("statusKey", key);
+    return key;
+  }
+
+  #set(key: string, value: string): void {
+    this.#db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(key, value);
+  }
+}

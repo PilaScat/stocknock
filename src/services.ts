@@ -1,0 +1,60 @@
+import { MINUTE, type Clock } from "./clock.js";
+import type { Database } from "./db/database.js";
+import { createLogger, type Logger } from "./log.js";
+import type { Notifier } from "./notify/apprise.js";
+import { Destinations } from "./notify/destinations.js";
+import { Outbox } from "./notify/outbox.js";
+import { Orders } from "./orders/orders.js";
+import { Settings } from "./settings.js";
+import { Catalog } from "./store/catalog.js";
+import { StoreClient } from "./store/client.js";
+import { Pacer } from "./store/pacer.js";
+import { StoreReader } from "./store/reader.js";
+import { RoundSchedule } from "./store/schedule.js";
+import { StoreSync } from "./store/sync.js";
+import { TaxRates } from "./store/tax.js";
+import { OrderWatch } from "./watch/order-watch.js";
+import { Watcher } from "./watch/watcher.js";
+
+export interface ServicesOptions {
+  db: Database;
+  clock: Clock;
+  notifier: Notifier;
+  version: string;
+  fetch?: typeof fetch;
+  sink?: (line: string) => void;
+  timeZone?: string;
+}
+
+export interface Services {
+  db: Database;
+  version: string;
+  settings: Settings;
+  catalog: Catalog;
+  schedule: RoundSchedule;
+  sync: StoreSync;
+  tax: TaxRates;
+  orders: Orders;
+  destinations: Destinations;
+  outbox: Outbox;
+  watcher: Watcher;
+  log: Logger;
+}
+
+export function createServices(options: ServicesOptions): Services {
+  const { db, clock, notifier, version, timeZone } = options;
+  const settings = new Settings(db);
+  const destinations = new Destinations(db, notifier);
+  const log = createLogger({ secrets: () => [settings.statusKey(), ...destinations.secrets()], sink: options.sink, now: () => clock.now() });
+  const schedule = new RoundSchedule(db, clock, () => settings.values().intervalMinutes * MINUTE);
+  const client = new StoreClient({ pacer: new Pacer(clock), userAgent: `Stocknock/${version}`, fetch: options.fetch });
+  const reader = new StoreReader(client, schedule, clock);
+  const catalog = new Catalog(db);
+  const sync = new StoreSync({ catalog, schedule, reader, clock, log });
+  const tax = new TaxRates({ db, reader, schedule, clock });
+  const orders = new Orders({ db, catalog, tax, clock });
+  const outbox = new Outbox({ db, destinations, notifier, clock, log });
+  const watch = new OrderWatch({ db, orders, outbox, clock, locale: () => settings.values().language, timeZone });
+  const watcher = new Watcher({ orders, sync, schedule, tax, watch, outbox, clock, log });
+  return { db, version, settings, catalog, schedule, sync, tax, orders, destinations, outbox, watcher, log };
+}

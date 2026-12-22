@@ -1,7 +1,9 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DAY, HOUR, MINUTE } from "../src/clock.js";
-import { MAX_BACKOFF_MS, MIN_INTERVAL_MS, safeInterval } from "../src/store/schedule.js";
+import { openDatabase } from "../src/db/database.js";
+import { MAX_BACKOFF_MS, MIN_INTERVAL_MS, RoundSchedule, safeInterval } from "../src/store/schedule.js";
+import { FakeClock } from "./support/fake-clock.js";
 import { createWorld, type World } from "./support/world.js";
 
 const TRACKED = ["GATE-ONE-EU", "EYE-T-B"];
@@ -23,7 +25,7 @@ describe("round schedule", () => {
   });
 
   it("holds the floor for 24 hours of timer, manual checks and restarts", async () => {
-    let world = createWorld({ intervalMs: 1 });
+    let world = createWorld({ intervalMinutes: 5 });
     const end = world.clock.now() + DAY;
     let step = 0;
     while (world.clock.now() < end) {
@@ -42,11 +44,12 @@ describe("round schedule", () => {
   it("claims at least five minutes apart for any order of attempts", async () => {
     await fc.assert(
       fc.property(fc.array(fc.tuple(fc.integer({ min: 0, max: 400_000 }), fc.boolean()), { maxLength: 80 }), (attempts) => {
-        const world = createWorld({ intervalMs: 1 });
+        const clock = new FakeClock();
+        const schedule = new RoundSchedule(openDatabase(":memory:"), clock, () => 1);
         const granted: number[] = [];
         for (const [wait, manual] of attempts) {
-          world.clock.advance(wait);
-          if (world.schedule.claim("eu", manual ? "manual" : "timer").granted) granted.push(world.clock.now());
+          clock.advance(wait);
+          if (schedule.claim("eu", manual ? "manual" : "timer").granted) granted.push(clock.now());
         }
         return gaps(granted).every((gap) => gap >= MIN_INTERVAL_MS);
       }),

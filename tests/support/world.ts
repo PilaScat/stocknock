@@ -1,48 +1,63 @@
-import { openDatabase, type Database } from "../../src/db/database.js";
-import { createLogger } from "../../src/log.js";
-import { Catalog } from "../../src/store/catalog.js";
-import { StoreClient } from "../../src/store/client.js";
-import { Pacer } from "../../src/store/pacer.js";
-import { StoreReader } from "../../src/store/reader.js";
-import { DEFAULT_INTERVAL_MS, RoundSchedule } from "../../src/store/schedule.js";
-import { StoreSync } from "../../src/store/sync.js";
-import { TaxRates } from "../../src/store/tax.js";
+import { openDatabase } from "../../src/db/database.js";
+import type { Notification, Notifier, SendResult } from "../../src/notify/apprise.js";
+import type { ItemInput, OrderInput } from "../../src/orders/model.js";
+import type { Order } from "../../src/orders/model.js";
+import { createServices, type Services } from "../../src/services.js";
+import type { StoreId } from "../../src/store/regions.js";
+import type { RoundReport } from "../../src/store/sync.js";
 import { FakeClock } from "./fake-clock.js";
 import { FakeStore } from "./fake-store.js";
 
-export interface World {
-  clock: FakeClock;
-  store: FakeStore;
-  db: Database;
-  catalog: Catalog;
-  schedule: RoundSchedule;
-  sync: StoreSync;
-  tax: TaxRates;
-  lines: string[];
-  restart(): World;
+export class FakeNotifier implements Notifier {
+  readonly sent: (Notification & { url: string })[] = [];
+  failing = false;
+
+  check(url: string): Promise<SendResult> {
+    return Promise.resolve(url.startsWith("json://") ? { ok: true } : { ok: false, error: "Apprise does not recognise this address" });
+  }
+
+  send(url: string, { title, body }: Notification): Promise<SendResult> {
+    if (this.failing) return Promise.resolve({ ok: false, error: "connection refused" });
+    this.sent.push({ url, title, body });
+    return Promise.resolve({ ok: true });
+  }
 }
 
-export function createWorld(options: { intervalMs?: number; from?: World } = {}): World {
-  const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
-  const clock = options.from?.clock ?? new FakeClock();
-  const store = options.from?.store ?? new FakeStore(clock);
-  const db = options.from?.db ?? openDatabase(":memory:");
+export interface World extends Services {
+  clock: FakeClock;
+  store: FakeStore;
+  notifier: FakeNotifier;
+  lines: string[];
+  restart(): World;
+  next(store?: StoreId): Promise<RoundReport>;
+  order(items: ItemInput[], input?: Partial<OrderInput>): Order;
+}
+
+export interface WorldOptions {
+  intervalMinutes?: number;
+  from?: World;
+}
+
+export function createWorld({ intervalMinutes, from }: WorldOptions = {}): World {
+  const clock = from?.clock ?? new FakeClock();
+  const store = from?.store ?? new FakeStore(clock);
+  const notifier = from?.notifier ?? new FakeNotifier();
+  const db = from?.db ?? openDatabase(":memory:");
   const lines: string[] = [];
-  const log = createLogger({ secrets: () => [], sink: (line) => lines.push(line), now: () => clock.now() });
-  const schedule = new RoundSchedule(db, clock, () => intervalMs);
-  const client = new StoreClient({ pacer: new Pacer(clock), userAgent: "Stocknock/test", fetch: store.fetch });
-  const reader = new StoreReader(client, schedule, clock);
-  const catalog = new Catalog(db);
+  const services = createServices({ db, clock, notifier, version: "test", fetch: store.fetch, sink: (line) => lines.push(line), timeZone: "Europe/Rome" });
+  if (intervalMinutes !== undefined) services.settings.save({ intervalMinutes });
   const world: World = {
+    ...services,
     clock,
     store,
-    db,
-    catalog,
-    schedule,
-    sync: new StoreSync({ catalog, schedule, reader, clock, log }),
-    tax: new TaxRates({ db, reader, schedule, clock }),
+    notifier,
     lines,
-    restart: () => createWorld({ intervalMs, from: world }),
+    restart: () => createWorld({ from: world }),
+    next: (id = "eu") => {
+      clock.time = Math.max(clock.now(), services.schedule.nextAt(id, "timer"));
+      return services.watcher.check(id, "timer");
+    },
+    order: (items, input = {}) => services.orders.create({ name: "Office", store: "eu", vat: false, country: null, ...input }, items),
   };
   return world;
 }
