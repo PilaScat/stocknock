@@ -8,6 +8,7 @@ Measured on 22/12/2026. None of this is an official API.
 
 - **Seven category pages hold the whole catalogue** (EU 948 SKUs, UK 917, US and CA 905), so a round reads the few categories of the tracked items instead of one page per item. The address is `/_next/data/<buildId>/<store>/en/category/<category>.json`.
 - **A 304 needs `cache-control: max-age=0`.** Node's `fetch` adds `cache-control: no-cache` by itself when it sees `if-none-match`, and the store then sends the full page. A test against a real HTTP server defends this header.
+- **A page changes as soon as one of its products does**, so a 304 is not the rule: the first two rounds after the first full read, fifteen minutes apart, got none and then two out of three pages.
 - **There are two kinds of 404.** `{}` means that the build id is old: it is read again from the home page. `{"notFound":true}` means that the page does not exist.
 - **Prices** are in cents, without VAT. `displayPriceWithSurcharges` includes the memory surcharge: the difference from `displayPrice` is the surcharge.
 - **Tax rate**: `countryTaxRate` depends on the cookie `<store>_pref_country`. For a country it does not know, the store silently answers with Austria, so the country in the answer is compared with the one asked for. US and CA give no rate.
