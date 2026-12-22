@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
@@ -28,8 +28,8 @@ export interface AppOptions {
 }
 
 function sameKey(given: string, expected: string): boolean {
-  const digest = (value: string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(given), digest(expected));
+  const [asked, known] = [Buffer.from(given), Buffer.from(expected)];
+  return asked.length === known.length && timingSafeEqual(asked, known);
 }
 
 export function createApp(services: Services, { assets = new Map(), trustProxy = false }: AppOptions = {}): Hono<Env> {
