@@ -244,6 +244,7 @@ describe("orders", () => {
     const shown = () => page.run<string>("document.querySelector('[data-file]').parentElement.innerText.replace(/\\s+/g, ' ')");
     await page.open(`${base}/settings`);
     expect(await shown()).toBe("Choose file No file chosen");
+    await page.run(pressed("Import"));
     await page.send("DOM.enable");
     const { root } = await page.send("DOM.getDocument");
     const { nodeId } = await page.send("DOM.querySelector", { nodeId: (root as { nodeId: number }).nodeId, selector: "#file" });
@@ -253,6 +254,24 @@ describe("orders", () => {
     await page.submit(pressed("Import"));
     expect(await page.text()).toMatch(/Orders imported[\s\S]*Lodge/);
     rmSync(folder, { recursive: true });
+  });
+
+  it("says what is wrong with a field in the language of the app, not of the browser", async () => {
+    world.settings.save({ language: "it" });
+    const saying = async (id: string, button: string) => {
+      await page.run(pressed(button));
+      return page.run<string>(`document.getElementById("${id}").validationMessage`);
+    };
+    await page.open(`${base}/settings`);
+    for (const [value, problem] of [["", "Questo campo è obbligatorio"], ["3", "Da 5 a 1440"], ["7.5", "Serve un numero intero"]] as const) {
+      await page.fill({ interval: value });
+      expect(await saying("interval", "Salva")).toBe(problem);
+    }
+    expect(await saying("file", "Importa")).toBe("Questo campo è obbligatorio");
+    await page.fill({ interval: "30" });
+    await page.submit(pressed("Salva"));
+    expect(await page.text()).toContain("Salvato");
+    expect(world.settings.values().intervalMinutes).toBe(30);
   });
 
   it("keeps the theme chosen by hand", async () => {

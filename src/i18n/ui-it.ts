@@ -19,6 +19,11 @@ export const uiIt: typeof uiEn = {
     search: "Cerca",
     checkNow: "Controlla ora",
   },
+  field: {
+    missing: "Questo campo è obbligatorio",
+    range: (min, max) => `Da ${min} a ${max}`,
+    whole: "Serve un numero intero",
+  },
   access: {
     setupTitle: "Creazione della password",
     setupHint: "Protegge gli ordini e gli indirizzi degli avvisi. Le passkey si aggiungono dopo, in Impostazioni.",

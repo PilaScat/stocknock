@@ -44,7 +44,13 @@ export function Layout({ title, section, view, reloadAfterMs, children }: Layout
         <meta name="theme-color" content="#141415" media="(prefers-color-scheme: dark)" />
         <script src={`/assets/app.js?v=${view.version}`} type="module" nonce={view.nonce}></script>
       </head>
-      <body class="flex min-h-screen flex-col antialiased" data-reload-after={reloadAfterMs === undefined ? undefined : String(Math.round(reloadAfterMs))}>
+      <body
+        class="flex min-h-screen flex-col antialiased"
+        data-reload-after={reloadAfterMs === undefined ? undefined : String(Math.round(reloadAfterMs))}
+        data-field-missing={ui.field.missing}
+        data-field-range={ui.field.range("{min}", "{max}")}
+        data-field-whole={ui.field.whole}
+      >
         <a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:m-2 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2">
           {ui.nav.skip}
         </a>

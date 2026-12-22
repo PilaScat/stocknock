@@ -60,6 +60,27 @@ function bindBusy() {
   });
 }
 
+function fieldProblem({ validity, min, max }) {
+  const { fieldMissing, fieldRange, fieldWhole } = document.body.dataset;
+  if (validity.badInput || validity.stepMismatch) return fieldWhole;
+  if (validity.valueMissing) return fieldMissing;
+  if (validity.rangeUnderflow || validity.rangeOverflow) return fieldRange.replace("{min}", min).replace("{max}", max);
+  return "";
+}
+
+function bindFieldProblems() {
+  const inCapture = true;
+  document.addEventListener(
+    "invalid",
+    ({ target }) => {
+      target.setCustomValidity("");
+      target.setCustomValidity(fieldProblem(target));
+    },
+    inCapture,
+  );
+  document.addEventListener("input", ({ target }) => target.setCustomValidity?.(""), inCapture);
+}
+
 function bindStoreSelect() {
   const select = document.querySelector("[data-store-select]:not(:disabled)");
   if (!select) return;
@@ -302,6 +323,7 @@ function bindReload() {
 bindTheme();
 bindConfirm();
 bindBusy();
+bindFieldProblems();
 bindStoreSelect();
 bindFile();
 bindSearch();
