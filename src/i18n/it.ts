@@ -1,0 +1,48 @@
+import type { Copy } from "./en.js";
+
+export const it: Copy = {
+  stores: { eu: "Europa", us: "Stati Uniti", uk: "Regno Unito", ca: "Canada" },
+  prices: {
+    withVat: "IVA inclusa",
+    withoutVat: "IVA esclusa",
+    withoutTaxes: "tasse escluse",
+    unknown: "senza prezzo",
+  },
+  status: {
+    soldOut: "esaurito",
+    comingSoon: "in arrivo",
+    preorder: "solo in preordine",
+    backorder: "su ordinazione",
+    unlisted: "tolto dal catalogo",
+    notInRegion: "non venduto in questa zona",
+    unavailable: "non disponibile",
+    unknown: "non trovato nel catalogo",
+  },
+  restockOn: (date) => `rientro previsto ${date}`,
+  alerts: {
+    ready: (order) => `${order}: tutto disponibile`,
+    notReady: (order) => `${order}: non più completo`,
+    progress: (order, available, total) => `${order}: disponibili ${available} di ${total}`,
+    priceChange: (order) => `${order}: prezzo cambiato`,
+    available: (item) => `Disponibile: ${item}`,
+    gone: (item, status) => `Non più disponibile: ${item}, ${status}`,
+    unlisted: (item) => `Tolto dal catalogo: ${item}`,
+    preorder: (item) => `Preordine aperto: ${item}`,
+    restockSet: (item, date) => `Rientro previsto ${date}: ${item}`,
+    restockMoved: (item, from, to) => `Rientro spostato dal ${from} al ${to}: ${item}`,
+    restockDropped: (item, from) => `Data di rientro tolta, era ${from}: ${item}`,
+    restockPassed: (item, date) => `Atteso per il ${date}, ancora non disponibile: ${item}`,
+    price: (item, from, to) => `Da ${from} a ${to}: ${item}`,
+    total: (total, basis) => `Totale ${total}, ${basis}`,
+    totalMoved: (from, to, basis) => `Totale da ${from} a ${to}, ${basis}`,
+  },
+  share: {
+    heading: (order, store) => `${order}, store UniFi ${store}`,
+    optional: "facoltativo",
+    total: (total, basis) => `Totale: ${total}, ${basis}`,
+    optionalCounted: "Il totale comprende i facoltativi",
+    unpriced: "Il totale non comprende gli articoli senza prezzo",
+    dated: (date) => `Prezzi e disponibilità del ${date}, spedizione esclusa`,
+    datedAvailability: (date) => `Disponibilità del ${date}`,
+  },
+};
