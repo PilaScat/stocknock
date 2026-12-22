@@ -48,7 +48,7 @@ Non affiliata a Ubiquiti Inc., né approvata o sponsorizzata da Ubiquiti Inc.
 - Tailwind v4, compilato in fase di build
 - SQLite, quello dentro Node
 - Apprise 2.4 per inviare gli avvisi, col suo Python dentro l'immagine
-- immagine `ghcr.io/pilascat/stocknock` per amd64 e arm64, circa 224 MB, utente 99:100, compatibile con `--read-only`; circa 64 MiB di RAM a riposo (`docker stats`, misurati il 22/12/2026)
+- immagine `ghcr.io/pilascat/stocknock` per amd64 e arm64, circa 224 MB, utente 99:100, compatibile con `--read-only`; circa 90 MiB di RAM mentre segue un ordine (`docker stats`, misurati su Unraid il 22/12/2026)
 
 ## Avvio rapido
 

@@ -48,7 +48,7 @@ Not affiliated with, endorsed by or sponsored by Ubiquiti Inc.
 - Tailwind v4, compiled at build time
 - SQLite, the one inside Node
 - Apprise 2.4 to send the alerts, with its own Python inside the image
-- image `ghcr.io/pilascat/stocknock` for amd64 and arm64, about 224 MB, user 99:100, compatible with `--read-only`; about 64 MiB of RAM at rest (`docker stats`, measured on 22/12/2026)
+- image `ghcr.io/pilascat/stocknock` for amd64 and arm64, about 224 MB, user 99:100, compatible with `--read-only`; about 90 MiB of RAM while it follows an order (`docker stats`, measured on Unraid on 22/12/2026)
 
 ## Quick start
 
