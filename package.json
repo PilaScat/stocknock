@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "test:browser": "node scripts/build-web.mjs && vitest run --config vitest.browser.config.ts",
     "test:live": "vitest run --config vitest.live.config.ts",
+    "images": "node scripts/build-web.mjs && vitest run --config vitest.images.config.ts",
     "check:licenses": "node scripts/check-licenses.mjs"
   },
   "dependencies": {

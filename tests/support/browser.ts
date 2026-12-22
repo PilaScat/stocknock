@@ -25,10 +25,14 @@ const FLAGS = [
   "--lang=en",
   "--host-resolver-rules=MAP plain-http.test localhost",
 ];
-const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const PIXEL: Picture = { type: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") };
 const POLL_MS = 50;
 
 type Params = Record<string, unknown>;
+export interface Picture {
+  type: string;
+  body: Buffer;
+}
 interface Message {
   id?: number;
   sessionId?: string;
@@ -179,7 +183,7 @@ export class Browser {
     await this.#stop();
   }
 
-  async page(origin: string): Promise<Page> {
+  async page(origin: string, pictureAt: (url: URL) => Picture = () => PIXEL): Promise<Page> {
     const { browserContextId } = await this.#send("Target.createBrowserContext");
     const { targetId } = await this.#send("Target.createTarget", { url: "about:blank", browserContextId, width: 1280, height: 900 });
     const { sessionId } = await this.#send("Target.attachToTarget", { targetId, flatten: true });
@@ -191,7 +195,7 @@ export class Browser {
     );
     this.#listeners.add(({ sessionId: from, method, params = {} }) => {
       if (from !== sessionId) return;
-      if (method === "Fetch.requestPaused") void this.#answer(call, page, origin, params);
+      if (method === "Fetch.requestPaused") void this.#answer(call, page, origin, pictureAt, params);
       if (method === "ServiceWorker.workerRegistrationUpdated") page.workers.push(...workersOf(origin, params));
       if (method === "Runtime.exceptionThrown") page.problems.push(JSON.stringify(params.exceptionDetails));
       if (method === "Log.entryAdded") {
@@ -207,14 +211,15 @@ export class Browser {
     return page;
   }
 
-  async #answer(call: Page["send"], page: Page, origin: string, { requestId, request }: Params): Promise<void> {
-    const { url } = request as { url: string };
-    if (url.startsWith(`${origin}/`)) {
+  async #answer(call: Page["send"], page: Page, origin: string, pictureAt: (url: URL) => Picture, { requestId, request }: Params): Promise<void> {
+    const url = new URL((request as { url: string }).url);
+    if (url.origin === origin) {
       await call("Fetch.continueRequest", { requestId });
       return;
     }
-    page.outside.push(new URL(url).hostname);
-    await call("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "image/png" }], body: PIXEL });
+    page.outside.push(url.hostname);
+    const { type, body } = pictureAt(url);
+    await call("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: type }], body: body.toString("base64") });
   }
 
   #send(method: string, params: Params = {}, sessionId?: string): Promise<Params> {
