@@ -84,5 +84,6 @@ export interface Order {
   alerts: AlertToggles;
   createdAt: number;
   purchase: Purchase | null;
+  partOf: number | null;
   items: OrderItem[];
 }

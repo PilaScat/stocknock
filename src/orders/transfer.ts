@@ -8,20 +8,22 @@ const FORMAT = "stocknock-orders";
 const VERSION = 1;
 const MAX_ORDERS = 500;
 
+const transferOrder = orderFields.extend({
+  state: z.enum(ORDER_STATES).default("open"),
+  alerts: alertsSchema.default(ALL_ALERTS),
+  items: z.array(itemInput).max(MAX_ITEMS),
+  purchase: purchaseSchema.nullable().default(null),
+  partOf: z.number().int().min(0).optional(),
+});
+
+function isPartInPlace({ state, partOf }: z.output<typeof transferOrder>, place: number, orders: readonly z.output<typeof transferOrder>[]): boolean {
+  return partOf === undefined || (state !== "open" && partOf < place && orders[partOf]?.partOf === undefined);
+}
+
 const transferSchema = z.object({
   format: z.literal(FORMAT),
   version: z.literal(VERSION),
-  orders: z
-    .array(
-      orderFields.extend({
-        state: z.enum(ORDER_STATES).default("open"),
-        alerts: alertsSchema.default(ALL_ALERTS),
-        items: z.array(itemInput).max(MAX_ITEMS),
-        purchase: purchaseSchema.nullable().default(null),
-      }),
-    )
-    .min(1)
-    .max(MAX_ORDERS),
+  orders: z.array(transferOrder).min(1).max(MAX_ORDERS).refine((orders) => orders.every(isPartInPlace), "A part must be a bought order, after the one it belongs to"),
 });
 
 export type Transfer = z.output<typeof transferSchema>;
@@ -32,10 +34,11 @@ export interface ImportReport {
 }
 
 export function exportOrders(orders: readonly Order[]): Transfer {
+  const places = new Map(orders.map(({ id }, place) => [id, place]));
   return {
     format: FORMAT,
     version: VERSION,
-    orders: orders.map(({ name, store, vat, country, state, alerts, items, purchase }) => ({
+    orders: orders.map(({ name, store, vat, country, state, alerts, items, purchase, partOf }) => ({
       name,
       store,
       vat,
@@ -44,17 +47,20 @@ export function exportOrders(orders: readonly Order[]): Transfer {
       alerts,
       items: items.map(({ quantity, optional, choices }) => ({ quantity, optional, choices })),
       purchase,
+      partOf: partOf === null ? undefined : places.get(partOf),
     })),
   };
 }
 
 export function importOrders(db: Database, orders: Orders, catalog: Catalog, text: string): ImportReport {
   const transfer = parseTransfer(text);
+  const ids: number[] = [];
   const created = transaction(db, () =>
-    transfer.orders.map(({ items, alerts, state, purchase, ...input }) => {
+    transfer.orders.map(({ items, alerts, state, purchase, partOf, ...input }) => {
       const { id } = orders.create(input, items, alerts);
+      ids.push(id);
       if (state !== "open" && purchase === null) throw new OrderError("noFrozenPrices", `${input.name}: a ${state} order needs its frozen prices`, input.name);
-      if (state !== "open" && purchase !== null) orders.restore(id, purchase, state);
+      if (state !== "open" && purchase !== null) orders.restore(id, purchase, state, partOf === undefined ? null : (ids[partOf] ?? null));
       return orders.get(id);
     }),
   );
