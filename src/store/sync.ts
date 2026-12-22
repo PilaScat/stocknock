@@ -1,0 +1,125 @@
+import { DAY, type Clock } from "../clock.js";
+import { StoreError } from "../errors.js";
+import type { Logger } from "../log.js";
+import type { Catalog } from "./catalog.js";
+import { parseCategoryPage, parseProductPage } from "./pages.js";
+import type { StoreReader } from "./reader.js";
+import { CATEGORY_PATHS, type PagePath, type StoreId } from "./regions.js";
+import type { RoundReason, RoundSchedule } from "./schedule.js";
+import { UNLISTED } from "./status.js";
+
+export type RoundReport =
+  | { outcome: "waiting"; at: number }
+  | { outcome: "read"; fresh: number; unchanged: number }
+  | { outcome: "partial"; fresh: number; unchanged: number; unread: PagePath[] }
+  | { outcome: "refused" | "unreachable"; message: string };
+
+interface Tally {
+  fresh: number;
+  unchanged: number;
+  unread: PagePath[];
+  gone: Set<PagePath>;
+  problem: string | null;
+}
+
+export interface StoreSyncOptions {
+  catalog: Catalog;
+  schedule: RoundSchedule;
+  reader: StoreReader;
+  clock: Clock;
+  log: Logger;
+}
+
+export class StoreSync {
+  readonly #catalog: Catalog;
+  readonly #schedule: RoundSchedule;
+  readonly #reader: StoreReader;
+  readonly #clock: Clock;
+  readonly #log: Logger;
+
+  constructor(options: StoreSyncOptions) {
+    this.#catalog = options.catalog;
+    this.#schedule = options.schedule;
+    this.#reader = options.reader;
+    this.#clock = options.clock;
+    this.#log = options.log;
+  }
+
+  async round(store: StoreId, tracked: readonly string[], reason: RoundReason): Promise<RoundReport> {
+    const claim = this.#schedule.claim(store, reason);
+    if (!claim.granted) return { outcome: "waiting", at: claim.at };
+    const tally: Tally = { fresh: 0, unchanged: 0, unread: [], gone: new Set(), problem: null };
+    try {
+      const isFull = await this.#readCategories(store, tracked, tally);
+      await this.#readLostProducts(store, tracked, tally, isFull);
+    } catch (error) {
+      if (!(error instanceof StoreError)) throw error;
+      return this.#stopped(store, error);
+    }
+    this.#schedule.succeeded(store, tally.problem);
+    const { fresh, unchanged, unread } = tally;
+    this.#log.info("round read", { store, reason, fresh, unchanged, unread });
+    return unread.length === 0 ? { outcome: "read", fresh, unchanged } : { outcome: "partial", fresh, unchanged, unread };
+  }
+
+  #stopped(store: StoreId, error: StoreError): RoundReport {
+    this.#log.warn("round stopped", { store, kind: error.kind, error: error.message });
+    if (error.kind === "refused") {
+      this.#schedule.refused(store, error.message, error.retryAfterMs);
+      return { outcome: "refused", message: error.message };
+    }
+    this.#schedule.unreachable(store, error.message);
+    return { outcome: "unreachable", message: error.message };
+  }
+
+  async #readCategories(store: StoreId, tracked: readonly string[], tally: Tally): Promise<boolean> {
+    const { catalogReadAt } = this.#schedule.state(store);
+    const isFull = catalogReadAt === null || this.#clock.now() - catalogReadAt >= DAY;
+    const needed = this.#catalog.pagesFor(store, tracked);
+    const paths = isFull ? [...new Set([...CATEGORY_PATHS, ...needed])] : needed;
+    for (const path of paths) await this.#readPage(store, path, tally);
+    if (!isFull || tally.unread.length > 0) return false;
+    const kept = new Set(tracked);
+    for (const { sku } of this.#catalog.withoutPage(store)) {
+      if (!kept.has(sku)) this.#catalog.markUnlisted(store, sku, this.#clock.now());
+    }
+    this.#schedule.catalogRead(store);
+    return true;
+  }
+
+  async #readLostProducts(store: StoreId, tracked: readonly string[], tally: Tally, isFull: boolean): Promise<void> {
+    const wanted = new Set(tracked);
+    const lost = () => this.#catalog.withoutPage(store).filter(({ sku, status }) => wanted.has(sku) && (isFull || status !== UNLISTED));
+    for (const path of new Set(lost().map(({ productSlug }): PagePath => `products/${productSlug}`))) {
+      if (!tally.gone.has(path)) await this.#readPage(store, path, tally);
+    }
+    for (const { sku, productSlug } of lost()) {
+      if (!tally.unread.includes(`products/${productSlug}`)) this.#catalog.markUnlisted(store, sku, this.#clock.now());
+    }
+  }
+
+  async #readPage(store: StoreId, path: PagePath, tally: Tally): Promise<void> {
+    const isProduct = path.startsWith("products/");
+    try {
+      const answer = await this.#reader.read(store, path, { etag: this.#catalog.etag(store, path) });
+      const at = this.#clock.now();
+      if (answer.kind === "unchanged") {
+        this.#catalog.pageUnchanged(store, path, at);
+        tally.unchanged += 1;
+        return;
+      }
+      const entries = isProduct ? parseProductPage(answer.body) : parseCategoryPage(answer.body);
+      this.#catalog.savePage(store, path, answer.etag, entries, at);
+      tally.fresh += 1;
+    } catch (error) {
+      if (!(error instanceof StoreError) || error.kind === "refused" || error.kind === "network" || error.kind === "host") throw error;
+      if (isProduct && error.kind === "missing") {
+        this.#catalog.dropPage(store, path);
+        tally.gone.add(path);
+        return;
+      }
+      tally.unread.push(path);
+      tally.problem = `${path}: ${error.message}`;
+    }
+  }
+}
