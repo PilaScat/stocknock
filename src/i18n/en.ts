@@ -1,8 +1,10 @@
 import type { StoreId } from "../store/regions.js";
+import { uiEn } from "./ui-en.js";
 
 const storeNames: Record<StoreId, string> = { eu: "Europe", us: "United States", uk: "United Kingdom", ca: "Canada" };
 
 export const en = {
+  ui: uiEn,
   stores: storeNames,
   prices: {
     withVat: "VAT included",
@@ -38,7 +40,7 @@ export const en = {
     total: (total: string, basis: string) => `Total ${total}, ${basis}`,
     totalMoved: (from: string, to: string, basis: string) => `Total from ${from} to ${to}, ${basis}`,
   },
-  testMessage: { title: "Stocknock: test message", body: "The alerts of your orders arrive here" },
+  testMessage: { title: "Stocknock: test message", body: "Order alerts arrive here" },
   share: {
     heading: (order: string, store: string) => `${order}, UniFi store ${store}`,
     cart: "Cart ready to buy:",

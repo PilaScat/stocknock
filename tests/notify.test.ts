@@ -100,7 +100,7 @@ describe("destinations and outbox", () => {
   it("sends a test message at once, or says why it did not go", async () => {
     expect(await world.destinations.sendTest(phone, "it")).toEqual({ ok: true });
     expect(world.notifier.sent).toEqual([
-      { url: "json://phone-token.test/abcdef", title: "Stocknock: messaggio di prova", body: "Gli avvisi dei tuoi ordini arrivano qui" },
+      { url: "json://phone-token.test/abcdef", title: "Stocknock: messaggio di prova", body: "Gli avvisi degli ordini arrivano qui" },
     ]);
     world.notifier.failing = true;
     expect(await world.destinations.sendTest(phone, "en")).toEqual({ ok: false, error: "connection refused" });

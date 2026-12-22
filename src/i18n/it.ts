@@ -1,6 +1,8 @@
 import type { Copy } from "./en.js";
+import { uiIt } from "./ui-it.js";
 
 export const it: Copy = {
+  ui: uiIt,
   stores: { eu: "Europa", us: "Stati Uniti", uk: "Regno Unito", ca: "Canada" },
   prices: {
     withVat: "IVA inclusa",
@@ -36,7 +38,7 @@ export const it: Copy = {
     total: (total, basis) => `Totale ${total}, ${basis}`,
     totalMoved: (from, to, basis) => `Totale da ${from} a ${to}, ${basis}`,
   },
-  testMessage: { title: "Stocknock: messaggio di prova", body: "Gli avvisi dei tuoi ordini arrivano qui" },
+  testMessage: { title: "Stocknock: messaggio di prova", body: "Gli avvisi degli ordini arrivano qui" },
   share: {
     heading: (order, store) => `${order}, store UniFi ${store}`,
     cart: "Carrello già pronto:",

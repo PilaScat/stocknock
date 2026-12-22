@@ -1,0 +1,47 @@
+# How to write in the app and in the messages
+
+Rules for the visible texts. They live in `src/i18n/`: `en.ts` and `ui-en.ts` are the source and define the `Copy` type, `it.ts` and `ui-it.ts` must satisfy it, so a text missing in Italian does not compile. The guards are `tests/copy-style.test.ts` and `tests/i18n.test.ts`.
+
+## Languages
+
+- One setting, in Settings, decides the language of the pages and of the alerts. At the first start it takes the language of the browser. The message to share has its own choice.
+- A new text is written first in English, then in Italian. A text that is the same in both goes in the `SHARED` list of `tests/copy-style.test.ts`.
+- Money, dates and times come only from the functions in `src/i18n/index.ts`.
+
+## Register and form
+
+- **Impersonal**: never "you", "we" or "I".
+- **No exclamation marks, emoji or ellipses.**
+- **Sentence case** everywhere, also for buttons and titles.
+- **No full stop** at the end of a label, a hint or a notice. A text of two sentences keeps both.
+- **Say what happened, then the remedy** if there is one: `No destinations. They are added in Settings`.
+- **States are written with a comma**, not with dots or bars: `Sold out, expected back on 31 Dec 2026, optional`.
+
+## Lengths
+
+| Where | Maximum |
+|---|---|
+| button | 3 words |
+| label | 6 words |
+| hint of a field | 12 words |
+| notice | 12 words, plus the reason if there is one |
+
+## Vocabulary
+
+| Concept | English | Italiano | Not |
+|---|---|---|---|
+| things to buy together | **order** | **ordine** | list, project, lista |
+| a line of the order | **item** | **articolo** | product, prodotto |
+| a SKU that is fine for an item | **accepted variant** | **variante accettata** | alternative, alternativa |
+| can be bought now | **available** | **disponibile** | in stock, in magazzino |
+| the day it comes back | **return** | **rientro** | restock, riassortimento |
+| reading the store | **check** | **controllo** | scan, round, scansione |
+| an order closed after buying | **bought** | **acquistato** | done, purchased, comprato |
+| a message about a change | **alert** | **avviso** | notification, notifica |
+| where alerts go | **destination** | **destinazione** | channel, canale |
+| the memory extra on the price | **memory surcharge** | **sovrapprezzo memoria** | fee, supplemento |
+| removing for good | **Delete** | **Elimina** | Remove, Cancella |
+| taking a variant out of an item | **Remove** | **Togli** | Delete, Elimina |
+| keeping the changes | **Save** | **Salva** | Apply, Conferma |
+
+In English, write British English (`catalogue`), like the dates.
