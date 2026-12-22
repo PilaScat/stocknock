@@ -149,7 +149,7 @@ describe("orders", () => {
   it("shows when an item was available under the pointer", async () => {
     const { id } = world.order([{ choices: [{ sku: "EYE-T-W" }] }]);
     await page.open(`${base}/orders/${id}`);
-    await page.run("document.querySelector('.span-hit').scrollIntoView({ block: 'center' })");
+    await page.run("new Promise((settled) => { document.querySelector('.span-hit').scrollIntoView({ block: 'center' }); requestAnimationFrame(() => requestAnimationFrame(settled)); })");
     const spot = await page.run<{ x: number; y: number }>("(() => { const { right, top } = [...document.querySelectorAll('.span-hit')].at(-1).getBoundingClientRect(); return { x: right - 4, y: top + 12 }; })()");
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...spot });
     await page.until("!document.getElementById('tip').hidden");
