@@ -161,6 +161,15 @@ describe("alerts", () => {
     expect(await messages()).toEqual([]);
   });
 
+  it("goes on with the round when an order is deleted halfway", async () => {
+    const { id } = world.order([one("EYE-T-W")]);
+    world.order([one("EYE-T-W")], { name: "Home" });
+    set("EYE-T-W", inStock);
+    const round = messages();
+    world.orders.remove(id);
+    expect((await round).map((text) => text.split("\n")[0])).toEqual(["Home: tutto disponibile"]);
+  });
+
   it("writes only to the destinations of the order", async () => {
     const second = await world.destinations.add({ name: "Mail", url: "json://mail.test" });
     const { id } = world.order([one("EYE-T-W")]);

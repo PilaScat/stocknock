@@ -160,6 +160,13 @@ export class Orders {
     });
   }
 
+  remove(id: number): void {
+    transaction(this.#db, () => {
+      this.get(id);
+      this.#db.prepare("DELETE FROM orders WHERE id = ?").run(id);
+    });
+  }
+
   restore(id: number, purchase: Purchase, state: Exclude<OrderState, "open">): void {
     this.#freeze(id, purchase, state);
   }

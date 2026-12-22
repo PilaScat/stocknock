@@ -96,6 +96,19 @@ describe("orders", () => {
     expect(world.orders.list()).toHaveLength(1);
   });
 
+  it("deletes an order in any state with all it holds, and leaves the others", async () => {
+    await world.destinations.add({ name: "Phone", url: "json://phone.test" });
+    const kept = world.order([one("DOOR-S-EU")], { name: "Kept" });
+    const bought = world.order([one("EYE-T-B")]);
+    world.orders.purchase(bought.id);
+    for (const { id } of [bought, world.order([one("EYE-T-W"), one("GATE-ONE-EU")])]) world.orders.remove(id);
+    expect(world.orders.list()).toEqual([kept]);
+    const rows = (table: string) => world.db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n;
+    expect(["order_items", "item_choices", "order_destinations", "destinations"].map(rows)).toEqual([1, 1, 1, 1]);
+    expect(() => world.orders.remove(bought.id)).toThrow(`No order ${bought.id}`);
+    expect(world.order([]).id).toBeGreaterThan(bought.id + 1);
+  });
+
   it("removes one item and leaves the others", () => {
     const order = world.order([one("DOOR-S-EU"), one("EYE-T-B")]);
     expect(world.orders.removeItem(order.id, order.items[0]?.id ?? 0).items.map(({ choices }) => choices[0]?.sku)).toEqual(["EYE-T-B"]);
