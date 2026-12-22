@@ -1,0 +1,17 @@
+# Changelog
+
+Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
+
+## v2026.12.1
+
+The first release.
+
+- **Several orders at once** for the UniFi stores of Europe, United States, United Kingdom and Canada, with quantities, optional items and accepted variants, a pack included.
+- **Alerts** for an order that is ready, or no longer is, for single items, return dates and prices, chosen order by order. They go to the services of [Apprise](https://github.com/caronc/apprise) and to phones and computers through their browser.
+- **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
+- **Message for the client** with items, links, total and a link to the cart already filled.
+- **Availability of the last 30 days** for each item.
+- **Items** from a search in the catalogue, from pasted links and SKUs, or from a file; orders can be exported and imported.
+- **Checks every 15 minutes**, 5 at least, with longer waits when the store refuses.
+- **Password and passkeys**, light and dark theme, English and Italian, status API, app that installs from the browser.
+- **Image** for amd64 and arm64, with a provenance attestation.
