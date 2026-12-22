@@ -1,33 +1,33 @@
 # Stocknock
 
-Regole di lavoro di questo repository: valgono sopra quelle generali. Decisioni e trappole sono in [docs/MEMORY.md](docs/MEMORY.md).
+Working rules of this repository: they win over the general ones. Decisions and gotchas are in [docs/MEMORY.md](docs/MEMORY.md).
 
-## Testi e documenti
+## Texts and documents
 
-I testi visibili sono in inglese (la fonte) e in italiano, secondo [docs/UI-COPY.md](docs/UI-COPY.md). I documenti (`README.md`, `docs/`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`) sono in inglese; in italiano restano `README.it.md` e questo file. `README.md` e `README.it.md` cambiano insieme.
+The visible texts are in English (the source) and in Italian, following [docs/UI-COPY.md](docs/UI-COPY.md). The documents are in English, apart from `README.it.md`. `README.md` and `README.it.md` change together.
 
-## Dati privati
+## Private data
 
-Esempi, test, documenti e screenshot usano ordini e prodotti inventati, mai un ordine vero.
+Examples, tests, documents and screenshots use invented orders and products, never a real order.
 
 ## Store
 
-- Le richieste allo store passano solo da `StoreClient`, che usa il `Pacer`: mai un `fetch` diretto altrove, mai richieste in parallelo sullo stesso store.
-- `npm test` non esce in rete. `npm run test:browser` prova le pagine in Edge con uno store finto: si lancia quando cambia `src/web/`. `npm run test:live` legge i quattro store veri: si lancia quando cambia `src/store/`, non a ogni modifica.
-- La richiesta di prenotazione della merce non si usa. Un link al carrello si controlla senza browser: la pagina di pagamento prenota da sola.
+- Requests to the store go only through `StoreClient`, which uses the `Pacer`: never a direct `fetch` elsewhere, never parallel requests to the same store.
+- `npm test` does not reach the network. `npm run test:browser` tries the pages in Edge with a fake store: run it when `src/web/` changes. `npm run test:live` reads the four real stores: run it when `src/store/` changes, not at every edit.
+- The request that reserves the goods is not used. A cart link is checked without a browser: the payment page reserves by itself.
 
-## Prima di dire che è fatto
+## Before calling it done
 
 `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`.
 
-## Pull request, non push su main
+## Pull requests, no push to main
 
-La regola "main protetto" di GitHub rifiuta il push su `main`. Ogni modifica passa da una pull request:
+The ruleset of GitHub refuses a push to `main`. Every change goes through a pull request:
 
-1. un ramo per argomento (`feat/…`, `fix/…`, `docs/…`), con i commit divisi per feature;
-2. i quattro controlli in locale;
-3. push del ramo e `gh pr create`;
-4. `gh pr checks --watch`: il job "Test, types, lint, build and security" deve essere verde;
-5. `gh pr merge --rebase --delete-branch`, poi `git pull` su `main`.
+1. a branch for each topic (`feat/…`, `fix/…`, `docs/…`), with the commits split by feature;
+2. the four checks, locally;
+3. push of the branch and `gh pr create`;
+4. `gh pr checks --watch`: the job "Test, types, lint, build and security" must be green;
+5. `gh pr merge --rebase --delete-branch`, then `git pull` on `main`.
 
-L'autore dei commit è solo Filippo Scatigna: niente `Co-Authored-By` nei commit e niente «Generated with Claude Code» nelle pull request. Il tag di rilascio parte solo col suo sì, dal `main` già aggiornato.
+A release tag is pushed only with the approval of the maintainer, from an up-to-date `main`.
