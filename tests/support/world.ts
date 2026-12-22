@@ -42,18 +42,19 @@ export interface World extends Services {
 }
 
 export interface WorldOptions {
+  version?: string;
   intervalMinutes?: number;
   from?: World;
 }
 
-export function createWorld({ intervalMinutes, from }: WorldOptions = {}): World {
+export function createWorld({ version = "test", intervalMinutes, from }: WorldOptions = {}): World {
   const clock = from?.clock ?? new FakeClock();
   const store = from?.store ?? new FakeStore(clock);
   const notifier = from?.notifier ?? new FakeNotifier();
   const pushService = from?.pushService ?? new FakePush();
   const db = from?.db ?? openDatabase(":memory:");
   const lines: string[] = [];
-  const services = createServices({ db, clock, notifier, version: "test", fetch: (input, init) => (FakePush.isFor(input) ? pushService.fetch(input, init) : store.fetch(input, init)), sink: (line) => lines.push(line), timeZone: "Europe/Rome" });
+  const services = createServices({ db, clock, notifier, version, fetch: (input, init) => (FakePush.isFor(input) ? pushService.fetch(input, init) : store.fetch(input, init)), sink: (line) => lines.push(line), timeZone: "Europe/Rome" });
   if (intervalMinutes !== undefined) services.settings.save({ intervalMinutes });
   const world: World = {
     ...services,
