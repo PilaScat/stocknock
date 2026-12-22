@@ -16,7 +16,6 @@ export interface CatalogEntry {
   currency: string | null;
   price: number | null;
   surcharge: number;
-  regularPrice: number | null;
   quantityDiscount: boolean;
   status: string;
   restockOn: string | null;
@@ -39,7 +38,6 @@ const variantSchema = z.object({
   status: z.enum(STORE_STATUSES),
   displayPrice: money.nullish(),
   displayPriceWithSurcharges: money.nullish(),
-  displayRegularPrice: money.nullish(),
   optionValueIds: z.array(z.string()).nullish(),
   soldOutAt: isoDate.nullish(),
   restockEtaAt: isoDate.nullish(),
@@ -93,15 +91,14 @@ function needsQuantity(list: Variant["campaignDiscounts"]): boolean {
   return (list ?? []).some((discount) => (discount.requirements ?? []).some((requirement) => (requirement.minProductQty ?? 0) > 1));
 }
 
-function pricesOf(variant: Variant): Pick<CatalogEntry, "currency" | "price" | "surcharge" | "regularPrice"> {
+function pricesOf(variant: Variant): Pick<CatalogEntry, "currency" | "price" | "surcharge"> {
   const base = variant.displayPrice;
-  if (!base || base.amount === 0) return { currency: base?.currency ?? null, price: null, surcharge: 0, regularPrice: null };
+  if (!base || base.amount === 0) return { currency: base?.currency ?? null, price: null, surcharge: 0 };
   const withSurcharges = variant.displayPriceWithSurcharges?.amount ?? base.amount;
   return {
     currency: base.currency,
     price: base.amount,
     surcharge: Math.max(0, withSurcharges - base.amount),
-    regularPrice: variant.displayRegularPrice?.amount ?? null,
   };
 }
 

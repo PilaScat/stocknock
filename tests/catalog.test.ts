@@ -21,7 +21,7 @@ describe("catalogue", () => {
   it("keeps price, surcharge, colour and restock date of each variant", () => {
     expect(world.catalog.find("eu", "GATE-ONE-EU")).toMatchObject({ price: 44_900, surcharge: 4_500, currency: "EUR", variant: null, quantityDiscount: false });
     expect(world.catalog.find("eu", "EYE-T-W")).toMatchObject({ variant: "White", status: "SoldOut", restockOn: "2026-12-31", surcharge: 0 });
-    expect(world.catalog.find("eu", "PATCH-100%")).toMatchObject({ regularPrice: 700, quantityDiscount: true });
+    expect(world.catalog.find("eu", "PATCH-100%")).toMatchObject({ quantityDiscount: true });
     expect(world.catalog.find("uk", "GATE-ONE-EU")).toBeNull();
   });
 

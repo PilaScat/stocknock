@@ -14,7 +14,7 @@ import type { Access } from "./access.js";
 
 const RP_NAME = "Stocknock";
 const USER_NAME = "admin";
-const MAX_NAME = 60;
+export const MAX_PASSKEY_NAME = 60;
 const MAX_CHALLENGES = 200;
 const ALGORITHMS = [-8, -7, -257];
 export const CHALLENGE_MS = 5 * MINUTE;
@@ -28,6 +28,7 @@ export interface Passkey {
 }
 
 interface StoredPasskey extends Passkey {
+  origin: string;
   credentialId: string;
   publicKey: Uint8Array<ArrayBuffer>;
   counter: number;
@@ -88,8 +89,8 @@ export class Passkeys {
     if (!verified) return false;
     const { id, publicKey, counter, transports } = registrationInfo.credential;
     this.#db
-      .prepare("INSERT INTO passkeys (credential_id, public_key, counter, transports, rp_id, name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(id, publicKey, counter, JSON.stringify(transports ?? []), rpID, name.trim().slice(0, MAX_NAME) || rpID, this.#clock.now());
+      .prepare("INSERT INTO passkeys (credential_id, public_key, counter, transports, origin, name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(id, publicKey, counter, JSON.stringify(transports ?? []), origin, name.trim().slice(0, MAX_PASSKEY_NAME) || rpID, this.#clock.now());
     return true;
   }
 
@@ -99,13 +100,13 @@ export class Passkeys {
     return options;
   }
 
-  async login(origin: string, challenge: string | undefined, response: AuthenticationResponseJSON): Promise<boolean> {
+  async login(challenge: string | undefined, response: AuthenticationResponseJSON): Promise<boolean> {
     const passkey = this.#rows().find(({ credentialId }) => credentialId === response.id);
     if (!this.#spend(challenge, "login") || !passkey) return false;
     const { verified, authenticationInfo } = await verifyAuthenticationResponse({
       response,
       expectedChallenge: challenge,
-      expectedOrigin: origin,
+      expectedOrigin: passkey.origin,
       expectedRPID: passkey.site,
       credential: { id: passkey.credentialId, publicKey: passkey.publicKey, counter: passkey.counter, transports: passkey.transports },
       requireUserVerification: true,
@@ -138,7 +139,8 @@ export class Passkeys {
       .map((row) => ({
         id: Number(row.id),
         name: String(row.name),
-        site: String(row.rp_id),
+        site: new URL(String(row.origin)).hostname,
+        origin: String(row.origin),
         createdAt: Number(row.created_at),
         usedAt: row.used_at === null ? null : Number(row.used_at),
         credentialId: String(row.credential_id),

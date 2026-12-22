@@ -26,7 +26,6 @@ interface CatalogRow {
   currency: string | null;
   price: number | null;
   surcharge: number;
-  regular_price: number | null;
   quantity_discount: number;
   status: string;
   restock_on: string | null;
@@ -47,7 +46,6 @@ function itemOf(row: CatalogRow): CatalogItem {
     currency: row.currency,
     price: row.price,
     surcharge: row.surcharge,
-    regularPrice: row.regular_price,
     quantityDiscount: row.quantity_discount === 1,
     status: row.status,
     restockOn: row.restock_on,
@@ -186,7 +184,7 @@ export class Catalog {
     this.#db
       .prepare(
         `INSERT OR REPLACE INTO catalog (store, sku, display_sku, product_slug, variant_slug, variant_id, title, variant, image_url, currency, price, surcharge,
-          regular_price, quantity_discount, status, restock_on, seen_at, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          quantity_discount, status, restock_on, seen_at, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         store,
@@ -201,7 +199,6 @@ export class Catalog {
         entry.currency,
         entry.price,
         entry.surcharge,
-        entry.regularPrice,
         entry.quantityDiscount ? 1 : 0,
         entry.status,
         entry.restockOn,

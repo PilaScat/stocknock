@@ -6,6 +6,7 @@ import { systemClock } from "./clock.js";
 import { openDatabase } from "./db/database.js";
 import { Apprise } from "./notify/apprise.js";
 import { createServices } from "./services.js";
+import { createTicker } from "./ticker.js";
 import { createApp } from "./web/app.js";
 import { loadAssets } from "./web/assets.js";
 
@@ -29,21 +30,15 @@ const services = createServices({
   }),
 });
 
-let ticking: Promise<void> | null = null;
-function tick(): void {
-  ticking ??= Promise.all([services.watcher.tick(), services.updates.refresh()])
-    .then(() => undefined)
-    .finally(() => (ticking = null));
-}
-
+const tick = createTicker(services);
 const app = createApp(services, {
   assets: loadAssets(fileURLToPath(new URL("./public", import.meta.url))),
   trustProxy: process.env.TRUST_PROXY === "1",
 });
 const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" });
-const timer = setInterval(tick, TICK_MS);
+const timer = setInterval(() => void tick(), TICK_MS);
 services.log.info("started", { version: services.version, dataDir, port });
-tick();
+void tick();
 
 function stop(): void {
   clearInterval(timer);

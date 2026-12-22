@@ -58,7 +58,7 @@ function setupPage(c: Ctx, problem: string | null) {
 }
 
 function loginPage(c: Ctx, hasPasskeys: boolean, problem: string | null, status: 200 | 401 | 429 = 200) {
-  const { access, errors } = c.get("view").copy.ui;
+  const { access, errors, settings } = c.get("view").copy.ui;
   return page(
     c,
     { title: access.signInTitle, status, flash: problem ? { tone: "danger", text: problem } : null },
@@ -69,6 +69,11 @@ function loginPage(c: Ctx, hasPasskeys: boolean, problem: string | null, status:
           <p data-passkey-problem role="alert" hidden class="text-sm text-danger"></p>
           <p class="flex items-center gap-3 text-sm text-ink-2 before:h-px before:flex-1 before:bg-hairline after:h-px after:flex-1 after:bg-hairline">{access.or}</p>
         </div>
+      ) : null}
+      {hasPasskeys ? (
+        <p data-passkey-blocked hidden class="text-sm text-ink-2">
+          {settings.needsHttps}
+        </p>
       ) : null}
       <form method="post" action="/login" class="flex flex-col gap-4">
         <input type="text" name="username" value="admin" autocomplete="username" hidden />
@@ -159,7 +164,7 @@ export function accessRoutes(app: Hono<Env>, services: Services, trustProxy: boo
 
   app.post("/login/passkey", async (c) => {
     const challenge = takeChallenge(c);
-    const isAccepted = await answerIsGood(services, async () => passkeys.login(originOf(c), challenge, await c.req.json<AuthenticationResponseJSON>()));
+    const isAccepted = await answerIsGood(services, async () => passkeys.login(challenge, await c.req.json<AuthenticationResponseJSON>()));
     if (!isAccepted) return c.json({ ok: false }, 401);
     startSession(c, services);
     return c.json({ ok: true });

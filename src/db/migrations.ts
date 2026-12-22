@@ -9,6 +9,7 @@ export const MIGRATIONS: readonly string[] = [
     refusals INTEGER NOT NULL DEFAULT 0,
     last_read_at INTEGER,
     last_error TEXT,
+    problem TEXT,
     catalog_read_at INTEGER
   ) STRICT;
 
@@ -34,7 +35,6 @@ export const MIGRATIONS: readonly string[] = [
     currency TEXT,
     price INTEGER,
     surcharge INTEGER NOT NULL DEFAULT 0,
-    regular_price INTEGER,
     quantity_discount INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL,
     restock_on TEXT,
@@ -145,7 +145,7 @@ export const MIGRATIONS: readonly string[] = [
     public_key BLOB NOT NULL,
     counter INTEGER NOT NULL,
     transports TEXT NOT NULL,
-    rp_id TEXT NOT NULL,
+    origin TEXT NOT NULL,
     name TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     used_at INTEGER

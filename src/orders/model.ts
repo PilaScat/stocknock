@@ -4,8 +4,8 @@ import { REGIONS, STORE_IDS, type StoreId } from "../store/regions.js";
 export const ORDER_STATES = ["open", "purchased", "archived"] as const;
 export type OrderState = (typeof ORDER_STATES)[number];
 
-const MAX_NAME = 120;
-const MAX_QUANTITY = 9_999;
+export const MAX_NAME = 120;
+export const MAX_QUANTITY = 9_999;
 const MAX_CHOICES = 20;
 export const MAX_ITEMS = 300;
 
@@ -65,7 +65,6 @@ export const purchaseSchema = z.object({
       currency: z.string().length(3).nullable(),
       price: z.number().int().nonnegative().nullable(),
       surcharge: z.number().int().nonnegative(),
-      regularPrice: z.number().int().nonnegative().nullable(),
       quantityDiscount: z.boolean(),
       status: z.string(),
       restockOn: z.iso.date().nullable(),

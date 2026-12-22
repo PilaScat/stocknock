@@ -96,7 +96,7 @@ describe("passkeys", () => {
     expect(await register(key)).toBe(true);
     expect(world.passkeys.list()).toMatchObject([{ name: "Laptop", site: "stocknock.example.test", usedAt: null }]);
     const { challenge } = await world.passkeys.loginOptions(SITE);
-    expect(await world.passkeys.login(SITE, challenge, key.login(challenge, SITE))).toBe(true);
+    expect(await world.passkeys.login(challenge, key.login(challenge, SITE))).toBe(true);
     expect(world.passkeys.list()[0]?.usedAt).toBe(world.clock.now());
     const { excludeCredentials } = await world.passkeys.registrationOptions(SITE);
     expect(excludeCredentials).toHaveLength(1);
@@ -112,14 +112,14 @@ describe("passkeys", () => {
     await register(key);
     const { challenge } = await world.passkeys.loginOptions(SITE);
     const answer = key.login(challenge, SITE);
-    expect(await world.passkeys.login(SITE, challenge, answer)).toBe(true);
-    expect(await world.passkeys.login(SITE, challenge, answer)).toBe(false);
+    expect(await world.passkeys.login(challenge, answer)).toBe(true);
+    expect(await world.passkeys.login(challenge, answer)).toBe(false);
     const late = await world.passkeys.loginOptions(SITE);
     world.clock.advance(CHALLENGE_MS);
-    expect(await world.passkeys.login(SITE, late.challenge, key.login(late.challenge, SITE))).toBe(false);
+    expect(await world.passkeys.login(late.challenge, key.login(late.challenge, SITE))).toBe(false);
     const other = await world.passkeys.registrationOptions(SITE);
-    expect(await world.passkeys.login(SITE, other.challenge, key.login(other.challenge, SITE))).toBe(false);
-    expect(await world.passkeys.login(SITE, undefined, key.login("none", SITE))).toBe(false);
+    expect(await world.passkeys.login(other.challenge, key.login(other.challenge, SITE))).toBe(false);
+    expect(await world.passkeys.login(undefined, key.login("none", SITE))).toBe(false);
     expect(await world.passkeys.register(SITE, undefined, "x", key.register("none", SITE))).toBe(false);
   });
 
@@ -128,14 +128,20 @@ describe("passkeys", () => {
     await register(key);
     const evil = "https://stocknock.example.org";
     const first = await world.passkeys.loginOptions(evil);
-    await expect(world.passkeys.login(SITE, first.challenge, key.login(first.challenge, evil))).rejects.toThrow();
-    const second = await world.passkeys.loginOptions(evil);
-    await expect(world.passkeys.login(evil, second.challenge, key.login(second.challenge, evil))).rejects.toThrow();
+    await expect(world.passkeys.login(first.challenge, key.login(first.challenge, evil))).rejects.toThrow();
     const third = await world.passkeys.loginOptions(SITE);
-    expect(await world.passkeys.login(SITE, third.challenge, new FakeAuthenticator().login(third.challenge, SITE))).toBe(false);
+    expect(await world.passkeys.login(third.challenge, new FakeAuthenticator().login(third.challenge, SITE))).toBe(false);
     world.passkeys.remove(world.passkeys.list()[0]?.id ?? 0);
     const fourth = await world.passkeys.loginOptions(SITE);
-    expect(await world.passkeys.login(SITE, fourth.challenge, key.login(fourth.challenge, SITE))).toBe(false);
+    expect(await world.passkeys.login(fourth.challenge, key.login(fourth.challenge, SITE))).toBe(false);
+  });
+
+  it("refuse an answer signed for another port of the same host", async () => {
+    const key = new FakeAuthenticator();
+    await register(key);
+    const neighbour = `${SITE}:8443`;
+    const { challenge } = await world.passkeys.loginOptions(neighbour);
+    await expect(world.passkeys.login(challenge, key.login(challenge, neighbour))).rejects.toThrow("origin");
   });
 
   it("keep a limited number of open challenges", async () => {
@@ -143,6 +149,6 @@ describe("passkeys", () => {
     await register(key);
     const { challenge } = await world.passkeys.loginOptions(SITE);
     for (let index = 0; index < 200; index++) await world.passkeys.loginOptions(SITE);
-    expect(await world.passkeys.login(SITE, challenge, key.login(challenge, SITE))).toBe(false);
+    expect(await world.passkeys.login(challenge, key.login(challenge, SITE))).toBe(false);
   });
 });

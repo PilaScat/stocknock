@@ -7,7 +7,6 @@ export interface FakeVariant {
   status?: string;
   price?: number;
   withSurcharges?: number;
-  regular?: number;
   color?: string;
   restock?: string;
   soldOutAt?: string;
@@ -50,7 +49,6 @@ export function rawProduct(product: FakeProduct, currency = "EUR"): Record<strin
       status: variant.status ?? "Available",
       displayPrice: money(variant.price ?? 10_000, currency),
       displayPriceWithSurcharges: money(variant.withSurcharges ?? variant.price ?? 10_000, currency),
-      displayRegularPrice: money(variant.regular, currency),
       optionValueIds: variant.color ? [`color-${variant.color}`] : [],
       soldOutAt: variant.soldOutAt ?? null,
       restockEtaAt: variant.restock ?? null,
@@ -159,5 +157,5 @@ export const SAMPLE_PRODUCTS: FakeProduct[] = [
     ],
   },
   { slug: "door-sensor", title: "Door Sensor", category: "all-physical-security", variants: [{ sku: "DOOR-S-EU", price: 3_500 }] },
-  { slug: "patch-cable", title: "Patch Cable", category: "accessories-cables-dacs", variants: [{ sku: "PATCH-100%", price: 550, regular: 700, minProductQty: 3 }] },
+  { slug: "patch-cable", title: "Patch Cable", category: "accessories-cables-dacs", variants: [{ sku: "PATCH-100%", price: 550, minProductQty: 3 }] },
 ];
