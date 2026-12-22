@@ -37,22 +37,26 @@ export class Settings {
   save(input: z.input<typeof settingsInput>): void {
     const values = settingsInput.parse(input);
     transaction(this.#db, () => {
-      for (const [key, value] of Object.entries(values)) this.#set(key, String(value));
+      for (const [key, value] of Object.entries(values)) this.remember(key, String(value));
     });
   }
 
   statusKey(): string {
-    const row = this.#db.prepare("SELECT value FROM settings WHERE key = 'statusKey'").get();
-    return row ? String(row.value) : this.renewStatusKey();
+    return this.recall("statusKey") ?? this.renewStatusKey();
   }
 
   renewStatusKey(): string {
     const key = randomBytes(24).toString("base64url");
-    this.#set("statusKey", key);
+    this.remember("statusKey", key);
     return key;
   }
 
-  #set(key: string, value: string): void {
+  recall(key: string): string | null {
+    const row = this.#db.prepare("SELECT value FROM settings WHERE key = ?").get(key);
+    return row ? String(row.value) : null;
+  }
+
+  remember(key: string, value: string): void {
     this.#db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(key, value);
   }
 }

@@ -1,3 +1,6 @@
+import { Access } from "./access/access.js";
+import { Lockout } from "./access/lockout.js";
+import { Passkeys } from "./access/passkeys.js";
 import { MINUTE, type Clock } from "./clock.js";
 import type { Database } from "./db/database.js";
 import { createLogger, type Logger } from "./log.js";
@@ -14,6 +17,7 @@ import { StoreReader } from "./store/reader.js";
 import { RoundSchedule } from "./store/schedule.js";
 import { StoreSync } from "./store/sync.js";
 import { TaxRates } from "./store/tax.js";
+import { Updates } from "./updates.js";
 import { OrderWatch } from "./watch/order-watch.js";
 import { Watcher } from "./watch/watcher.js";
 
@@ -29,6 +33,12 @@ export interface ServicesOptions {
 
 export interface Services {
   db: Database;
+  clock: Clock;
+  timeZone: string | undefined;
+  access: Access;
+  lockout: Lockout;
+  passkeys: Passkeys;
+  updates: Updates;
   version: string;
   settings: Settings;
   catalog: Catalog;
@@ -46,6 +56,10 @@ export interface Services {
 export function createServices(options: ServicesOptions): Services {
   const { db, clock, notifier, version, timeZone } = options;
   const settings = new Settings(db);
+  const access = new Access(db, clock);
+  const lockout = new Lockout(clock);
+  const passkeys = new Passkeys(db, clock, access);
+  const updates = new Updates({ settings, clock, version, fetch: options.fetch });
   const destinations = new Destinations(db, notifier);
   const log = createLogger({ secrets: () => [settings.statusKey(), ...destinations.secrets()], sink: options.sink, now: () => clock.now() });
   const schedule = new RoundSchedule(db, clock, () => settings.values().intervalMinutes * MINUTE);
@@ -59,5 +73,5 @@ export function createServices(options: ServicesOptions): Services {
   const outbox = new Outbox({ db, destinations, notifier, clock, log });
   const watch = new OrderWatch({ db, orders, outbox, clock, locale: () => settings.values().language, timeZone });
   const watcher = new Watcher({ orders, sync, schedule, tax, watch, outbox, clock, log });
-  return { db, version, settings, catalog, schedule, sync, tax, orders, carts, destinations, outbox, watcher, log };
+  return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, destinations, outbox, watcher, log };
 }
