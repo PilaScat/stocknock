@@ -7,7 +7,7 @@ import type { SecureHeadersVariables } from "hono/secure-headers";
 import { ZodError } from "zod";
 import { AccessError, SESSION_MS } from "../access/access.js";
 import { SECOND } from "../clock.js";
-import { copyFor, preferredLocale, type Copy } from "../i18n/index.js";
+import { copyFor, type Copy } from "../i18n/index.js";
 import { DestinationError } from "../notify/destinations.js";
 import { OrderError } from "../orders/orders.js";
 import type { Services } from "../services.js";
@@ -70,8 +70,7 @@ function takeFlash(c: Ctx): Flash | null {
 }
 
 export function viewFor(c: Ctx, services: Services): View {
-  const hasAdmin = services.access.hasAdmin();
-  const locale = hasAdmin ? services.settings.values().language : preferredLocale(c.req.header("accept-language"));
+  const locale = services.settings.pageLocale(c.req.header("accept-language"));
   return {
     copy: copyFor(locale),
     locale,

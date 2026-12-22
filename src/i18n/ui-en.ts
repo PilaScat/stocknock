@@ -179,6 +179,8 @@ export const uiEn = {
     interval: "Minutes between checks",
     intervalHint: (min: number) => `At least ${min}, so the store is not disturbed`,
     language: "Language of app and alerts",
+    automatic: "Automatic, from the browser",
+    languageHint: "With Automatic, alerts use the language of the browser that saves",
     destinations: "Alert destinations",
     destinationsHint: "This device, or an address in Apprise format",
     device: (service: string) => `Browser, through ${service}`,

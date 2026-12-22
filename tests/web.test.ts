@@ -35,8 +35,9 @@ describe("access pages", () => {
     expect((await guest.post("/setup", { password: "short", repeat: "short" }, italian)).text).toContain("troppo corta");
     expect(fresh.access.hasAdmin()).toBe(false);
     expect((await guest.post("/setup", { password: PASSWORD, repeat: PASSWORD }, italian)).location).toBe("/");
-    expect(fresh.settings.values().language).toBe("it");
-    expect((await guest.get("/")).text).toContain("Nessun ordine aperto");
+    expect((await guest.get("/", italian)).text).toContain("Nessun ordine aperto");
+    expect((await guest.get("/", { "accept-language": "en-GB,en;q=0.9,it;q=0.8" })).text).toContain("No open orders");
+    expect(fresh.settings.alertLocale()).toBe("it");
     const second = new Visitor(fresh);
     expect((await second.post("/setup", { password: "taken-over-now", repeat: "taken-over-now" })).location).toBe("/login");
     expect((await second.get("/setup")).location).toBe("/");
@@ -446,6 +447,29 @@ describe("settings page", () => {
     expect(world.settings.values()).toEqual({ intervalMinutes: 30, language: "it" });
     expect((await visitor.follow(await visitor.post("/settings", { interval: "1", language: "xx" }))).text).toContain("Alcuni campi non sono validi");
     expect(world.settings.values().intervalMinutes).toBe(30);
+  });
+
+  it("follows the browser until a language is chosen, and alerts follow the browser that saved", async () => {
+    const italian = { "accept-language": "it-IT,it;q=0.9" };
+    const save = async (language: string) => visitor.follow(await visitor.post("/settings", { interval: "15", language }, italian));
+    const titles = async () => [(await visitor.get("/settings", italian)).text, (await visitor.get("/settings")).text].map((text) => /Impostazioni|Settings/.exec(text)?.[0]);
+    expect((await visitor.get("/settings")).body).toMatch(/<option value="automatic" selected[^>]*>\s*Automatic, from the browser/);
+    expect(await titles()).toEqual(["Impostazioni", "Settings"]);
+    expect(world.settings.alertLocale()).toBe("en");
+    await save("automatic");
+    expect(world.settings.alertLocale()).toBe("it");
+    expect((await save("en")).text).toContain("Saved");
+    expect(await titles()).toEqual(["Settings", "Settings"]);
+    expect(world.settings.alertLocale()).toBe("en");
+  });
+
+  it("writes the file field in the language of the app, not of the browser", async () => {
+    world.settings.save({ language: "it" });
+    for (const path of ["/settings", "/orders/new"]) {
+      const { body, text } = await visitor.get(path);
+      expect(text, path).toContain("Scegli file Nessun file scelto File scelto");
+      expect(body, path).toMatch(/<input id="file"[^>]*title="Scegli file"[^>]*opacity-0/);
+    }
   });
 
   it("adds, tests and deletes a destination without showing its token", async () => {

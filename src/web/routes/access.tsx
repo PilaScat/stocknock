@@ -111,7 +111,7 @@ export function accessRoutes(app: Hono<Env>, services: Services, trustProxy: boo
 
   app.post("/setup", async (c) => {
     if (access.hasAdmin()) return c.redirect("/login", 303);
-    const { copy, locale } = c.get("view");
+    const { copy } = c.get("view");
     const form = await c.req.formData();
     if (textOf(form, "password") !== textOf(form, "repeat")) return setupPage(c, copy.ui.errors.mismatch);
     try {
@@ -121,7 +121,7 @@ export function accessRoutes(app: Hono<Env>, services: Services, trustProxy: boo
       if (problem === null) throw error;
       return setupPage(c, problem);
     }
-    settings.save({ language: locale });
+    settings.rememberBrowser(c.req.header("accept-language"));
     startSession(c, services);
     return c.redirect("/", 303);
   });
