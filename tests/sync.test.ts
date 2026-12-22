@@ -145,6 +145,44 @@ describe("store rounds", () => {
     expect(world.store.requests.map(({ status }) => status)).toEqual([304, 304, 304]);
   });
 
+  it("follows a product page that the store keeps at a longer address, and then asks there directly", async () => {
+    const home = "category/sensors/collections/doors/products/door-sensor";
+    const sensor = world.store.products.find(({ slug }) => slug === "door-sensor");
+    if (!sensor) throw new Error("missing sample product");
+    Object.assign(sensor, { category: null, movedTo: `/eu/en/${home}` });
+    expect((await nextRound(world)).outcome).toBe("read");
+    expect(world.store.paths().slice(-2)).toEqual(["products/door-sensor", home]);
+    expect(world.catalog.find("eu", "DOOR-S-EU")?.status).toBe("Available");
+    await nextRound(world);
+    expect(world.store.paths()).toContain(home);
+    expect(world.store.paths()).not.toContain("products/door-sensor");
+    sensor.movedTo = "/eu/en/category/alarms/products/door-sensor";
+    await nextRound(world);
+    expect(world.catalog.pagesFor("eu", ["DOOR-S-EU"])).toEqual(["category/alarms/products/door-sensor"]);
+  });
+
+  it("takes a redirect to anything else for a removed product", async () => {
+    for (const movedTo of ["/eu/en", "/uk/en/products/door-sensor", "/eu/en/products/eye-turret", "https://example.test/products/door-sensor"]) {
+      const fresh = createWorld();
+      await fresh.sync.round("eu", TRACKED, "timer");
+      Object.assign(fresh.store.products.find(({ slug }) => slug === "door-sensor") ?? {}, { category: null, movedTo });
+      await nextRound(fresh);
+      expect(fresh.catalog.find("eu", "DOOR-S-EU")?.status).toBe(UNLISTED);
+    }
+  });
+
+  it("does not take a category that moved for removed products", async () => {
+    const answer = world.store.fetch;
+    const moved: typeof fetch = async (input, init) => {
+      const response = await answer(input, init);
+      const isCategory = new Request(input).url.includes("/category/all-physical-security.json");
+      return isCategory ? new Response('{"pageProps":{"__N_REDIRECT":"/eu/en"}}') : response;
+    };
+    Object.assign(world.store, { fetch: moved });
+    expect(await nextRound(world.restart())).toMatchObject({ outcome: "partial", unread: ["category/all-physical-security"] });
+    expect(world.catalog.find("eu", "DOOR-S-EU")?.status).toBe("Available");
+  });
+
   it("marks a product the store removed as unlisted, and asks again only once a day", async () => {
     world.store.products = world.store.products.filter(({ slug }) => slug !== "door-sensor");
     await nextRound(world);

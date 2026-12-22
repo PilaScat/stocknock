@@ -69,6 +69,9 @@ describe("regions", () => {
   it("builds the addresses of data and product pages", () => {
     expect(dataUrl("uk", "b1", "category/all-wifi")).toBe("https://uk.store.ui.com/_next/data/b1/uk/en/category/all-wifi.json?store=uk&language=en&category=all-wifi");
     expect(dataUrl("us", "b1", "products/a-b")).toBe("https://store.ui.com/_next/data/b1/us/en/products/a-b.json?store=us&language=en&product=a-b");
+    expect(dataUrl("eu", "b1", "category/a/collections/b/products/c")).toBe(
+      "https://eu.store.ui.com/_next/data/b1/eu/en/category/a/collections/b/products/c.json?store=eu&language=en&category=a&collection=b&product=c",
+    );
     expect(productUrl("eu", "door-sensor", "door-s-eu")).toBe("https://eu.store.ui.com/eu/en/products/door-sensor?variant=door-s-eu");
   });
 

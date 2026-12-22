@@ -34,6 +34,18 @@ export type PagePath = `category/${string}` | `products/${string}`;
 
 export const CATEGORY_PATHS: readonly PagePath[] = CATEGORIES.map((slug) => `category/${slug}` as const);
 
+const PARAMETERS: Readonly<Record<string, string>> = { category: "category", collections: "collection", products: "product" };
+const PRODUCT_PAGE = /^\/([a-z]{2})\/en\/((?:category\/[\w-]+\/)?(?:collections\/[\w-]+\/)?products\/([\w-]+))$/;
+
+export function isProductPath(path: PagePath): boolean {
+  return /(^|\/)products\//.test(path);
+}
+
+export function sameProductPath(store: StoreId, path: PagePath, address: string): PagePath | null {
+  const [, region, target, slug] = PRODUCT_PAGE.exec(address) ?? [];
+  return region === store && isProductPath(path) && path.endsWith(`/${slug}`) ? (target as PagePath) : null;
+}
+
 export function isStoreId(value: unknown): value is StoreId {
   return STORE_IDS.some((id) => id === value);
 }
@@ -43,10 +55,13 @@ export function homeUrl(store: StoreId): string {
 }
 
 export function dataUrl(store: StoreId, buildId: string, path: PagePath): string {
-  const [section = "", slug = ""] = path.split("/");
-  const parameter = section === "category" ? "category" : "product";
-  const query = new URLSearchParams({ store, language: "en", [parameter]: slug });
-  return `${REGIONS[store].origin}/_next/data/${encodeURIComponent(buildId)}/${store}/en/${section}/${encodeURIComponent(slug)}.json?${query.toString()}`;
+  const parts = path.split("/");
+  const query = new URLSearchParams({ store, language: "en" });
+  for (const [index, section] of parts.entries()) {
+    const parameter = PARAMETERS[section];
+    if (index % 2 === 0 && parameter) query.set(parameter, parts[index + 1] ?? "");
+  }
+  return `${REGIONS[store].origin}/_next/data/${encodeURIComponent(buildId)}/${store}/en/${parts.map(encodeURIComponent).join("/")}.json?${query.toString()}`;
 }
 
 export function productUrl(store: StoreId, productSlug: string, variantSlug: string): string {

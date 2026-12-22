@@ -1,5 +1,6 @@
 import { StoreError } from "../errors.js";
 import type { Pacer } from "./pacer.js";
+import { redirectIn } from "./pages.js";
 import { REGIONS, dataUrl, homeUrl, type PagePath, type StoreId } from "./regions.js";
 
 const ALLOWED_HOSTS = new Set(Object.values(REGIONS).map((region) => new URL(region.origin).hostname));
@@ -8,7 +9,7 @@ const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const REFUSALS = new Set([401, 403, 429]);
 const BUILD_ID = /"buildId":"([A-Za-z0-9_-]+)"/;
 
-export type PageAnswer = { kind: "unchanged" } | { kind: "fresh"; body: unknown; etag: string | null };
+export type PageAnswer = { kind: "unchanged" } | { kind: "moved"; to: string } | { kind: "fresh"; body: unknown; etag: string | null };
 
 export interface PageOptions {
   etag?: string | null;
@@ -73,11 +74,9 @@ export class StoreClient {
     };
     const { response, text } = await this.#get(store, dataUrl(store, buildId, path), headers);
     if (response.status === 304) return { kind: "unchanged" };
-    try {
-      return { kind: "fresh", body: JSON.parse(text) as unknown, etag: response.headers.get("etag") };
-    } catch {
-      throw new StoreError("refused", "The store answered with something that is not JSON");
-    }
+    const body = parsedJson(text);
+    const to = redirectIn(body);
+    return to === null ? { kind: "fresh", body, etag: response.headers.get("etag") } : { kind: "moved", to };
   }
 
   #get(store: StoreId, url: string, headers: Record<string, string>): Promise<{ response: Response; text: string }> {
@@ -116,6 +115,14 @@ export class StoreClient {
     } catch (cause) {
       throw cause instanceof StoreError ? cause : networkError(cause);
     }
+  }
+}
+
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new StoreError("refused", "The store answered with something that is not JSON");
   }
 }
 

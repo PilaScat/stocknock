@@ -1,4 +1,4 @@
-import { DAY, type Clock } from "../clock.js";
+import { DAY, HOUR, type Clock } from "../clock.js";
 import type { Database } from "../db/database.js";
 import { StoreError } from "../errors.js";
 import { parseTaxRate } from "./pages.js";
@@ -17,6 +17,7 @@ export interface TaxRatesOptions {
 
 export class TaxRates {
   readonly #options: TaxRatesOptions;
+  readonly #askedAt = new Map<string, number>();
 
   constructor(options: TaxRatesOptions) {
     this.#options = options;
@@ -31,10 +32,12 @@ export class TaxRates {
     const known = this.#row(store, country);
     const now = this.#options.clock.now();
     if (known && now - known.readAt < DAY) return known.rate;
-    if (this.#options.schedule.isRefusing(store)) return known?.rate ?? null;
+    const askedAt = this.#askedAt.get(`${store} ${country}`) ?? -Infinity;
+    if (this.#options.schedule.isRefusing(store) || now - askedAt < HOUR) return known?.rate ?? null;
+    this.#askedAt.set(`${store} ${country}`, now);
     try {
       const answer = await this.#options.reader.read(store, TAX_PAGE, { country });
-      if (answer.kind === "unchanged") return known?.rate ?? null;
+      if (answer.kind !== "fresh") return known?.rate ?? null;
       const rate = parseTaxRate(answer.body, country);
       this.#options.db
         .prepare("INSERT OR REPLACE INTO tax_rates (store, country, rate, read_at) VALUES (?, ?, ?, ?)")

@@ -4,7 +4,7 @@ import type { Logger } from "../log.js";
 import type { Catalog } from "./catalog.js";
 import { parseCategoryPage, parseProductPage } from "./pages.js";
 import type { StoreReader } from "./reader.js";
-import { CATEGORY_PATHS, type PagePath, type StoreId } from "./regions.js";
+import { CATEGORY_PATHS, isProductPath, sameProductPath, type PagePath, type StoreId } from "./regions.js";
 import type { RoundReason, RoundSchedule } from "./schedule.js";
 import { UNLISTED } from "./status.js";
 
@@ -99,21 +99,14 @@ export class StoreSync {
   }
 
   async #readPage(store: StoreId, path: PagePath, tally: Tally): Promise<void> {
-    const isProduct = path.startsWith("products/");
     try {
-      const answer = await this.#reader.read(store, path, { etag: this.#catalog.etag(store, path) });
-      const at = this.#clock.now();
-      if (answer.kind === "unchanged") {
-        this.#catalog.pageUnchanged(store, path, at);
-        tally.unchanged += 1;
-        return;
-      }
-      const entries = isProduct ? parseProductPage(answer.body) : parseCategoryPage(answer.body);
-      this.#catalog.savePage(store, path, answer.etag, entries, at);
-      tally.fresh += 1;
+      const moved = await this.#readOrFollow(store, path, tally);
+      if (moved === null) return;
+      if ((await this.#readOrFollow(store, moved, tally)) !== null) throw new StoreError("missing", "The store keeps moving this page");
+      this.#catalog.dropPage(store, path);
     } catch (error) {
       if (!(error instanceof StoreError) || error.kind === "refused" || error.kind === "network" || error.kind === "host") throw error;
-      if (isProduct && error.kind === "missing") {
+      if (isProductPath(path) && error.kind === "missing") {
         this.#catalog.dropPage(store, path);
         tally.gone.add(path);
         return;
@@ -121,5 +114,24 @@ export class StoreSync {
       tally.unread.push(path);
       tally.problem = `${path}: ${error.message}`;
     }
+  }
+
+  async #readOrFollow(store: StoreId, path: PagePath, tally: Tally): Promise<PagePath | null> {
+    const answer = await this.#reader.read(store, path, { etag: this.#catalog.etag(store, path) });
+    const at = this.#clock.now();
+    if (answer.kind === "moved") {
+      const moved = sameProductPath(store, path, answer.to);
+      if (moved === null || moved === path) throw new StoreError("missing", "The store redirects this page elsewhere");
+      return moved;
+    }
+    if (answer.kind === "unchanged") {
+      this.#catalog.pageUnchanged(store, path, at);
+      tally.unchanged += 1;
+      return null;
+    }
+    const entries = isProductPath(path) ? parseProductPage(answer.body) : parseCategoryPage(answer.body);
+    this.#catalog.savePage(store, path, answer.etag, entries, at);
+    tally.fresh += 1;
+    return null;
   }
 }

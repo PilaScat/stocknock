@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { systemClock } from "../src/clock.js";
 import { openDatabase, schemaVersion, transaction } from "../src/db/database.js";
 import { createLogger } from "../src/log.js";
-import { parseCategoryPage, parseProductPage, parseTaxRate } from "../src/store/pages.js";
+import { parseProductPage, parseTaxRate, redirectIn } from "../src/store/pages.js";
 import { STORE_STATUSES, UNLISTED, isKnownStatus, isPreorderOpen, isPurchasable } from "../src/store/status.js";
 import { rawProduct } from "./support/fake-store.js";
 import { createWorld, type World } from "./support/world.js";
@@ -80,8 +80,9 @@ describe("page parsing", () => {
     expect(() => parseProductPage("nonsense")).toThrow("Unexpected page format at");
   });
 
-  it("reads a redirect as a missing page", () => {
-    expect(() => parseCategoryPage({ pageProps: { __N_REDIRECT: "/eu/en", __N_REDIRECT_STATUS: 307 } })).toThrow("redirects");
+  it("recognises the redirect of the store inside a normal answer", () => {
+    expect(redirectIn({ pageProps: { __N_REDIRECT: "/eu/en", __N_REDIRECT_STATUS: 307 } })).toBe("/eu/en");
+    expect(redirectIn({ pageProps: {} })).toBeNull();
   });
 
   it("does not accept the tax rate of another country", () => {

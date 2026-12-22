@@ -18,6 +18,7 @@ export interface FakeProduct {
   slug: string;
   title: string;
   category: (typeof CATEGORIES)[number] | null;
+  movedTo?: string;
   variants: FakeVariant[];
 }
 
@@ -93,9 +94,9 @@ export class FakeStore {
     if (this.html) return new Response("<html>Checking your browser</html>", { status: 200 });
     if (!url.pathname.startsWith("/_next/data/")) return new Response(`<script>{"buildId":"${this.buildId}"}</script>`);
     if (!url.pathname.startsWith(`/_next/data/${this.buildId}/`)) return new Response("{}", { status: 404 });
-    const [section = "", file = ""] = url.pathname.split("/en/")[1]?.split("/") ?? [];
-    const slug = file.replace(".json", "");
-    const body = section === "category" ? this.#category(slug, headers) : this.#product(slug);
+    const path = url.pathname.split("/en/")[1]?.replace(".json", "") ?? "";
+    const slug = path.split("/").at(-1) ?? "";
+    const body = path.includes("products/") ? this.#product(slug, path) : this.#category(slug, headers);
     if (body === null) return new Response('{"notFound":true}', { status: 404 });
     const text = JSON.stringify(body);
     const etag = `"${createHash("sha1").update(text).digest("hex").slice(0, 12)}"`;
@@ -111,9 +112,11 @@ export class FakeStore {
     return { pageProps: { countryTaxRate: { countryCode: code, rate: this.taxRates[code] }, subCategories: [{ products }] } };
   }
 
-  #product(slug: string): unknown {
+  #product(slug: string, path: string): unknown {
     if (this.broken.has(`products/${slug}`)) return { pageProps: { layout: "new" } };
     const product = this.products.find((candidate) => candidate.slug === slug);
+    const home = product?.movedTo;
+    if (home !== undefined && home !== `/eu/en/${path}`) return { pageProps: { __N_REDIRECT: home, __N_REDIRECT_STATUS: 307 }, __N_SSP: true };
     return product ? { pageProps: { collection: { products: [rawProduct(product)] } } } : null;
   }
 }

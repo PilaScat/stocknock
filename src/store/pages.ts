@@ -70,7 +70,6 @@ type Product = z.infer<typeof productSchema>;
 type Variant = z.infer<typeof variantSchema>;
 
 function parsed<T>(schema: z.ZodType<T>, body: unknown): T {
-  if (redirectSchema.safeParse(body).success) throw new StoreError("missing", "The store redirects this page elsewhere");
   const result = schema.safeParse(body);
   if (result.success) return result.data;
   const issue = result.error.issues[0];
@@ -115,6 +114,10 @@ function entryOf(product: Product, variant: Variant): CatalogEntry {
 function entriesOf(products: Product[]): CatalogEntry[] {
   const bySku = new Map(products.flatMap((product) => product.variants.map((variant) => [variant.sku, entryOf(product, variant)] as const)));
   return [...bySku.values()];
+}
+
+export function redirectIn(body: unknown): string | null {
+  return redirectSchema.safeParse(body).data?.pageProps.__N_REDIRECT ?? null;
 }
 
 export function parseCategoryPage(body: unknown): CatalogEntry[] {
