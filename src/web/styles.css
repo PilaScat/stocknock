@@ -108,6 +108,7 @@
 
   html {
     color-scheme: light;
+    scrollbar-gutter: stable;
     scroll-padding-top: 24px;
   }
 

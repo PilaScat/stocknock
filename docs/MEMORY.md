@@ -70,6 +70,7 @@ Measured on 22/12/2026 on the four stores.
 
 - **The pages work without JavaScript**, passkeys aside. `src/web/public/app.js` adds the search while typing, the message that arrives by itself, copy, theme and tooltips, and takes the new parts from the same pages.
 - **The policy forbids inline styles**, so no `style` attribute: positions in the charts are SVG attributes.
+- **The place of the scroll bar is always kept** (`scrollbar-gutter: stable`). Without it, on computers the centred column moved by half a scroll bar between a short page and a long one.
 - **The base rules of `styles.css` are in `@layer base`.** Outside a layer they win over every Tailwind class: a global `border-color` made all the coloured borders grey.
 - **`Enter` in the item form** presses the first submit button of the page, which would be "Move up": a hidden Save comes first.
 - **The port is the sign of the app**: lit, dashed, empty or crossed out, so the state reads without colour. Blue is only for what is available, for what is selected, for links and for the main button.
