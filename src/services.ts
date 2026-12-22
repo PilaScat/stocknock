@@ -74,7 +74,7 @@ export function createServices(options: ServicesOptions): Services {
   const orders = new Orders({ db, catalog, tax, clock });
   const carts = new Carts({ client, schedule, clock, log });
   const outbox = new Outbox({ db, destinations, clock, log });
-  const watch = new OrderWatch({ db, orders, schedule, outbox, clock, locale: () => settings.values().language, timeZone });
+  const watch = new OrderWatch({ db, orders, schedule, outbox, clock, locale: () => settings.alertLocale(), timeZone });
   const watcher = new Watcher({ orders, sync, schedule, tax, watch, outbox, clock, log });
   return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, push, destinations, outbox, watcher, log };
 }

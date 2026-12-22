@@ -181,6 +181,8 @@ export const uiIt: typeof uiEn = {
     interval: "Minuti fra un controllo e l'altro",
     intervalHint: (min) => `Almeno ${min}, per non disturbare lo store`,
     language: "Lingua dell'app e degli avvisi",
+    automatic: "Automatica, dal browser",
+    languageHint: "Con Automatica, gli avvisi usano la lingua del browser che salva",
     destinations: "Destinazioni degli avvisi",
     destinationsHint: "Questo dispositivo, o un indirizzo nel formato di Apprise",
     device: (service) => `Browser, tramite ${service}`,

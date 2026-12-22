@@ -1,9 +1,9 @@
 import type { Hono } from "hono";
 import type { Child } from "hono/jsx";
 import { MINUTE } from "../../clock.js";
-import { LOCALES, LOCALE_NAMES, copyFor, type Copy } from "../../i18n/index.js";
+import { LOCALE_NAMES, copyFor, type Copy } from "../../i18n/index.js";
 import type { Services } from "../../services.js";
-import { MAX_INTERVAL_MINUTES } from "../../settings.js";
+import { AUTOMATIC, LANGUAGE_CHOICES, MAX_INTERVAL_MINUTES } from "../../settings.js";
 import { MIN_INTERVAL_MS } from "../../store/schedule.js";
 import { MAX_PASSKEY_NAME } from "../../access/passkeys.js";
 import { MAX_PASSWORD } from "../../access/passwords.js";
@@ -41,11 +41,11 @@ function Checks({ services, view }: { services: Services; view: View }) {
         <Field id="interval" label={text.interval} hint={text.intervalHint(MIN_MINUTES)}>
           <input id="interval" name="interval" type="number" min={MIN_MINUTES} max={MAX_INTERVAL_MINUTES} step={1} required inputmode="numeric" value={String(intervalMinutes)} class={cx(boxClass, "w-28 tabular-nums")} />
         </Field>
-        <Field id="language" label={text.language}>
+        <Field id="language" label={text.language} hint={text.languageHint}>
           <select id="language" name="language" class={cx(boxClass, "w-56")}>
-            {LOCALES.map((locale) => (
-              <option value={locale} selected={locale === language}>
-                {LOCALE_NAMES[locale]}
+            {LANGUAGE_CHOICES.map((choice) => (
+              <option value={choice} selected={choice === language}>
+                {choice === AUTOMATIC ? text.automatic : LOCALE_NAMES[choice]}
               </option>
             ))}
           </select>
@@ -237,9 +237,11 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
   app.post("/settings", async (c) => {
     const form = await c.req.formData();
     return attempt(c, "/settings", () => {
-      const language = LOCALES.find((locale) => locale === textOf(form, "language"));
+      const language = LANGUAGE_CHOICES.find((choice) => choice === textOf(form, "language"));
+      const browser = c.req.header("accept-language");
       settings.save({ intervalMinutes: Number(textOf(form, "interval")), ...(language ? { language } : {}) });
-      setFlash(c, copyFor(settings.values().language).ui.notices.saved);
+      settings.rememberBrowser(browser);
+      setFlash(c, copyFor(settings.pageLocale(browser)).ui.notices.saved);
     });
   });
 

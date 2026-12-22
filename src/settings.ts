@@ -2,14 +2,16 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { MINUTE } from "./clock.js";
 import { transaction, type Database } from "./db/database.js";
-import { FALLBACK_LOCALE, LOCALES } from "./i18n/index.js";
+import { FALLBACK_LOCALE, LOCALES, preferredLocale, type Locale } from "./i18n/index.js";
 import { REGIONS, type StoreId } from "./store/regions.js";
 import { DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS } from "./store/schedule.js";
 
 export const MAX_INTERVAL_MINUTES = 24 * 60;
+export const AUTOMATIC = "automatic";
+export const LANGUAGE_CHOICES = [AUTOMATIC, ...LOCALES] as const;
 
 const settingsSchema = z.object({
-  language: z.enum(LOCALES).catch(FALLBACK_LOCALE),
+  language: z.enum(LANGUAGE_CHOICES).catch(AUTOMATIC),
   intervalMinutes: z.coerce
     .number()
     .int()
@@ -21,7 +23,7 @@ const settingsSchema = z.object({
 export type SettingsValues = z.infer<typeof settingsSchema>;
 
 export const settingsInput = z
-  .object({ language: z.enum(LOCALES), intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(MAX_INTERVAL_MINUTES) })
+  .object({ language: z.enum(LANGUAGE_CHOICES), intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(MAX_INTERVAL_MINUTES) })
   .partial();
 
 export class Settings {
@@ -40,6 +42,22 @@ export class Settings {
     transaction(this.#db, () => {
       for (const [key, value] of Object.entries(values)) this.remember(key, String(value));
     });
+  }
+
+  pageLocale(acceptLanguage: string | undefined): Locale {
+    const { language } = this.values();
+    return language === AUTOMATIC ? preferredLocale(acceptLanguage) : language;
+  }
+
+  alertLocale(): Locale {
+    const { language } = this.values();
+    if (language !== AUTOMATIC) return language;
+    const remembered = this.recall("browserLanguage");
+    return LOCALES.find((locale) => locale === remembered) ?? FALLBACK_LOCALE;
+  }
+
+  rememberBrowser(acceptLanguage: string | undefined): void {
+    this.remember("browserLanguage", preferredLocale(acceptLanguage));
   }
 
   statusKey(): string {

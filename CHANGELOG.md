@@ -2,6 +2,12 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
+## v2026.12.2
+
+- **Language from the browser**: Settings has an Automatic choice, the one of new installations. An existing one keeps its language until it is changed.
+- **Pages stay in place** on computers when the scroll bar appears or goes away.
+- **The file field of the import** is in the language of the app, no longer in the one of the browser.
+
 ## v2026.12.1
 
 The first release.
