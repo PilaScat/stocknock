@@ -1,0 +1,273 @@
+import type { Hono } from "hono";
+import type { Child } from "hono/jsx";
+import { MINUTE } from "../../clock.js";
+import { LOCALES, LOCALE_NAMES, copyFor } from "../../i18n/index.js";
+import type { Services } from "../../services.js";
+import { MIN_INTERVAL_MS } from "../../store/schedule.js";
+import { MAX_PASSWORD } from "../../access/passwords.js";
+import { Button, Confirm, Field, LinkButton, PageHead, Panel, boxClass, inputClass, linkClass } from "../components.js";
+import { attempt, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
+import { cx, date, type View } from "../view.js";
+import { PasswordFields, addressOf, passkeyRoutes } from "./access.js";
+import { ImportForm } from "./orders.js";
+
+const FORMATS_PAGE = "https://appriseit.com/services/";
+const MIN_MINUTES = MIN_INTERVAL_MS / MINUTE;
+const listClass = "divide-y";
+const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-2 py-3";
+
+function SettingsSection({ title, hint, id, children }: { title: string; hint?: Child; id?: string; children: Child }) {
+  return (
+    <section id={id} class="grid items-start gap-x-10 gap-y-3 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div class="lg:pt-6">
+        <h2 class="text-lg font-medium">{title}</h2>
+        {hint ? <p class="mt-1 text-sm text-ink-2">{hint}</p> : null}
+      </div>
+      <Panel>{children}</Panel>
+    </section>
+  );
+}
+
+function Checks({ services, view }: { services: Services; view: View }) {
+  const { settings: text, actions } = view.copy.ui;
+  const { intervalMinutes, language } = services.settings.values();
+  return (
+    <SettingsSection title={text.checks}>
+      <form method="post" action="/settings" class="flex flex-col items-start gap-5">
+        <Field id="interval" label={text.interval} hint={text.intervalHint(MIN_MINUTES)}>
+          <input id="interval" name="interval" type="number" min={MIN_MINUTES} max={1440} step={1} required inputmode="numeric" value={String(intervalMinutes)} class={cx(boxClass, "w-28 tabular-nums")} />
+        </Field>
+        <Field id="language" label={text.language}>
+          <select id="language" name="language" class={cx(boxClass, "w-56")}>
+            {LOCALES.map((locale) => (
+              <option value={locale} selected={locale === language}>
+                {LOCALE_NAMES[locale]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Button look="primary" label={actions.save} />
+      </form>
+    </SettingsSection>
+  );
+}
+
+function DestinationsSection({ services, view }: { services: Services; view: View }) {
+  const { settings: text, actions } = view.copy.ui;
+  const destinations = services.destinations.list();
+  const waiting = new Map(services.outbox.waiting().map((item) => [item.destinationId, item]));
+  return (
+    <SettingsSection
+      id="destinations"
+      title={text.destinations}
+      hint={
+        <>
+          {text.destinationsHint},{" "}
+          <a href={FORMATS_PAGE} target="_blank" rel="noopener noreferrer" class={linkClass}>
+            {text.formats.toLowerCase()}
+          </a>
+        </>
+      }
+    >
+      {destinations.length === 0 ? (
+        <p class="text-ink-2">{text.noDestinations}</p>
+      ) : (
+        <ul class={cx(listClass, "-mt-3")}>
+          {destinations.map(({ id, name, address }) => {
+            const unsent = waiting.get(id);
+            return (
+              <li class={rowClass}>
+                <span class="min-w-0 flex-1 basis-52">
+                  <span class="block font-medium break-words">{name}</span>
+                  <span class="block font-mono text-[13px] text-ink-2">{address}</span>
+                  {unsent ? <span class="block text-sm text-danger">{[text.waiting(unsent.messages), unsent.lastError].filter(Boolean).join(", ")}</span> : null}
+                </span>
+                <span class="flex items-center gap-1">
+                  <form method="post" action={`/settings/destinations/${id}/test`}>
+                    <Button look="quiet" icon="send" label={text.test} />
+                  </form>
+                  <Confirm label={actions.delete} action={`/settings/destinations/${id}/delete`} cancel={actions.cancel} />
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <form method="post" action="/settings/destinations" class="mt-3 grid items-start gap-4 border-t pt-6 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
+        <Field id="destination-name" label={text.destinationName}>
+          <input id="destination-name" name="name" required maxlength={60} autocomplete="off" class={inputClass} />
+        </Field>
+        <Field id="destination-url" label={text.address}>
+          <input id="destination-url" name="url" required maxlength={2000} autocomplete="off" spellcheck={false} class={cx(inputClass, "font-mono text-[13px]")} />
+        </Field>
+        <div class="sm:col-span-2">
+          <Button icon="plus" label={text.addDestination} />
+        </div>
+      </form>
+    </SettingsSection>
+  );
+}
+
+function AccessSection({ services, view }: { services: Services; view: View }) {
+  const { settings: text, actions, access, errors } = view.copy.ui;
+  const passkeys = services.passkeys.list();
+  return (
+    <SettingsSection title={text.security}>
+      <h3 class="font-medium">{text.passkeys}</h3>
+      {passkeys.length === 0 ? (
+        <p class="mt-2 text-ink-2">{text.noPasskeys}</p>
+      ) : (
+        <ul class={cx(listClass, "mt-1")}>
+          {passkeys.map(({ id, name, site, usedAt }) => (
+            <li class={rowClass}>
+              <span class="min-w-0 flex-1 basis-52">
+                <span class="block font-medium break-words">{name}</span>
+                <span class="block text-sm break-words text-ink-2">
+                  {[text.passkeyFor(site), usedAt === null ? text.neverUsed : text.lastUsed(date(view, usedAt))].join(", ")}
+                </span>
+              </span>
+              <Confirm label={actions.delete} action={`/settings/passkeys/${id}/delete`} cancel={actions.cancel} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p data-passkey-blocked hidden class="mt-3 text-sm text-ink-2">
+        {text.needsHttps}
+      </p>
+      <form data-passkey-area data-passkey-form data-failure={errors.passkey} hidden class="mt-3 flex flex-wrap items-end gap-2">
+        <Field id="passkey-name" label={text.passkeyName} class="w-full max-w-64">
+          <input id="passkey-name" name="name" required maxlength={60} autocomplete="off" class={inputClass} />
+        </Field>
+        <Button icon="fingerprint" label={text.addPasskey} />
+        <p data-passkey-problem role="alert" hidden class="w-full text-sm text-danger"></p>
+      </form>
+      <details class="mt-6 border-t pt-5">
+        <summary class={cx(linkClass, "inline-block")}>{text.changePassword}</summary>
+        <form method="post" action="/settings/password" class="mt-4 flex max-w-80 flex-col gap-4">
+          <input type="text" name="username" value="admin" autocomplete="username" hidden />
+          <Field id="current" label={access.currentPassword}>
+            <input id="current" name="current" type="password" required maxlength={MAX_PASSWORD} autocomplete="current-password" class={inputClass} />
+          </Field>
+          <PasswordFields view={view} />
+          <div>
+            <Button label={text.changePassword} />
+          </div>
+        </form>
+      </details>
+    </SettingsSection>
+  );
+}
+
+function StatusSection({ services, view }: { services: Services; view: View }) {
+  const { settings: text, actions } = view.copy.ui;
+  return (
+    <SettingsSection title={text.status} hint={text.statusHint}>
+      <code class="font-mono text-[13px]">GET /api/status</code>
+      <Field id="status-key" label={text.key} class="mt-4">
+        <span class="flex gap-2">
+          <input id="status-key" type="password" readonly value={services.settings.statusKey()} autocomplete="off" class={cx(inputClass, "font-mono text-[13px]")} />
+          <Button type="button" icon="copy" label={actions.copy} data-copy="status-key" data-done={actions.copied} />
+        </span>
+      </Field>
+      <div class="mt-2 -ml-2 flex">
+        <Confirm label={text.renew} hint={text.renewHint} action="/settings/key" cancel={actions.cancel} icon="refreshCw" opens="above" />
+      </div>
+    </SettingsSection>
+  );
+}
+
+function settingsPage(c: Ctx, services: Services) {
+  const view = c.get("view");
+  const { settings: text } = view.copy.ui;
+  return page(
+    c,
+    { title: text.title, section: "settings" },
+    <>
+      <PageHead title={text.title} />
+      <div class="flex flex-col gap-8 lg:gap-10">
+        <Checks services={services} view={view} />
+        <DestinationsSection services={services} view={view} />
+        <AccessSection services={services} view={view} />
+        <StatusSection services={services} view={view} />
+        <SettingsSection title={text.transfer}>
+          <div class="flex flex-col items-start gap-6">
+            <LinkButton href="/export" icon="download" label={text.exportAll} />
+            <ImportForm view={view} back="/settings" />
+          </div>
+        </SettingsSection>
+      </div>
+    </>,
+  );
+}
+
+export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: boolean): void {
+  const { settings, destinations, passkeys, access, lockout } = services;
+
+  app.get("/settings", (c) => settingsPage(c, services));
+
+  app.post("/settings", async (c) => {
+    const form = await c.req.formData();
+    return attempt(c, "/settings", () => {
+      const language = LOCALES.find((locale) => locale === textOf(form, "language"));
+      settings.save({ intervalMinutes: Number(textOf(form, "interval")), ...(language ? { language } : {}) });
+      setFlash(c, copyFor(settings.values().language).ui.notices.saved);
+    });
+  });
+
+  app.post("/settings/destinations", async (c) => {
+    const form = await c.req.formData();
+    return attempt(c, "/settings", async () => {
+      await destinations.add({ name: textOf(form, "name"), url: textOf(form, "url") });
+      setFlash(c, c.get("view").copy.ui.notices.saved);
+    });
+  });
+
+  app.post("/settings/destinations/:id{[0-9]+}/test", (c) =>
+    attempt(c, "/settings", async () => {
+      const { copy, locale } = c.get("view");
+      const id = numberParam(c, "id");
+      const result = await destinations.sendTest(id, locale);
+      const name = destinations.list().find((destination) => destination.id === id)?.name ?? "";
+      if (result.ok) setFlash(c, copy.ui.settings.tested(name));
+      else setFlash(c, `${copy.ui.errors.notSent}: ${result.error}`, "danger");
+    }),
+  );
+
+  app.post("/settings/destinations/:id{[0-9]+}/delete", (c) =>
+    attempt(c, "/settings", () => {
+      destinations.remove(numberParam(c, "id"));
+      setFlash(c, c.get("view").copy.ui.notices.removed);
+    }),
+  );
+
+  passkeyRoutes(app, services);
+
+  app.post("/settings/passkeys/:id{[0-9]+}/delete", (c) =>
+    attempt(c, "/settings", () => {
+      passkeys.remove(numberParam(c, "id"));
+      setFlash(c, c.get("view").copy.ui.notices.removed);
+    }),
+  );
+
+  app.post("/settings/password", async (c) => {
+    const { errors, notices } = c.get("view").copy.ui;
+    const form = await c.req.formData();
+    const address = addressOf(c, trustProxy);
+    return attempt(c, "/settings", async () => {
+      if (textOf(form, "password") !== textOf(form, "repeat")) return setFlash(c, errors.mismatch, "danger");
+      if (!lockout.tryOnce(address)) return setFlash(c, errors.locked, "danger");
+      if (!(await access.matches(textOf(form, "current")))) return setFlash(c, errors.wrong, "danger");
+      lockout.succeeded(address);
+      await access.change(textOf(form, "password"));
+      startSession(c, services);
+      setFlash(c, notices.passwordChanged);
+    });
+  });
+
+  app.post("/settings/key", (c) =>
+    attempt(c, "/settings", () => {
+      settings.renewStatusKey();
+      setFlash(c, c.get("view").copy.ui.notices.keyRenewed);
+    }),
+  );
+}

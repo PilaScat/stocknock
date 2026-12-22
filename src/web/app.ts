@@ -1,17 +1,39 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
+import { NONCE, secureHeaders } from "hono/secure-headers";
+import { OrderError } from "../orders/orders.js";
 import type { Services } from "../services.js";
+import type { Asset } from "./assets.js";
+import { viewFor, type Ctx, type Env } from "./http.js";
+import { problemPage } from "./parts/problem.js";
+import { accessRoutes } from "./routes/access.js";
+import { itemRoutes } from "./routes/items.js";
+import { orderRoutes } from "./routes/order.js";
+import { ordersRoutes } from "./routes/orders.js";
+import { settingsRoutes } from "./routes/settings.js";
+import { shareRoutes } from "./routes/share.js";
 import { statusOf } from "./status.js";
+import { IMAGE_SERVICE } from "./parts/thumbnail.js";
 
 const BEARER = /^Bearer\s+(\S+)$/i;
+const MAX_BODY = 4 * 1024 * 1024;
+const ASSET_AGE = "public, max-age=31536000, immutable";
+
+export interface AppOptions {
+  assets?: ReadonlyMap<string, Asset>;
+  trustProxy?: boolean;
+}
 
 function sameKey(given: string, expected: string): boolean {
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(given), digest(expected));
 }
 
-export function createApp(services: Services): Hono {
-  const app = new Hono();
+export function createApp(services: Services, { assets = new Map(), trustProxy = false }: AppOptions = {}): Hono<Env> {
+  const app = new Hono<Env>();
 
   app.get("/healthz", (c) => c.json({ ok: true }));
 
@@ -22,10 +44,83 @@ export function createApp(services: Services): Hono {
     return c.json(statusOf(services));
   });
 
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'none'"],
+        scriptSrc: ["'self'", NONCE],
+        styleSrc: ["'self'"],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        manifestSrc: ["'self'"],
+        imgSrc: ["'self'", IMAGE_SERVICE],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+      },
+      referrerPolicy: "same-origin",
+      strictTransportSecurity: false,
+      xFrameOptions: "DENY",
+    }),
+  );
+
+  app.get("/assets/:name", (c) => {
+    const asset = assets.get(c.req.param("name"));
+    if (!asset) return c.notFound();
+    const isVersioned = c.req.query("v") !== undefined && services.version !== "dev";
+    c.header("etag", asset.etag);
+    c.header("cache-control", isVersioned ? ASSET_AGE : "public, no-cache");
+    if (c.req.header("if-none-match") === asset.etag) return c.body(null, 304);
+    return c.body(asset.body, 200, { "content-type": asset.type });
+  });
+
+  app.get("/manifest.webmanifest", (c) =>
+    c.body(JSON.stringify(MANIFEST), 200, { "content-type": "application/manifest+json", "cache-control": "public, max-age=86400" }),
+  );
+
+  app.use(async (c, next) => {
+    c.set("view", viewFor(c, services));
+    await next();
+  });
+  app.use(csrf());
+  app.use(bodyLimit({ maxSize: MAX_BODY, onError: (c) => problemPage(c as Ctx, 413) }));
+
+  accessRoutes(app, services, trustProxy);
+
+  app.use(async (c, next) => {
+    if (c.get("view").signedIn) return next();
+    if (!services.access.hasAdmin()) return c.redirect("/setup", 303);
+    return c.redirect("/login", 303);
+  });
+
+  ordersRoutes(app, services);
+  orderRoutes(app, services);
+  itemRoutes(app, services);
+  shareRoutes(app, services);
+  settingsRoutes(app, services, trustProxy);
+
+  app.notFound((c) => problemPage(c, 404));
+
   app.onError((error, c) => {
+    if (error instanceof OrderError && error.code === "missing") return problemPage(c, 404);
+    if (error instanceof HTTPException && error.status === 403) return problemPage(c, 403);
     services.log.error("request failed", { path: c.req.path, error });
-    return c.json({ error: "Something went wrong" }, 500);
+    return problemPage(c, 500);
   });
 
   return app;
 }
+
+const MANIFEST = {
+  name: "Stocknock",
+  short_name: "Stocknock",
+  start_url: "/",
+  display: "standalone",
+  background_color: "#141415",
+  theme_color: "#141415",
+  icons: [
+    { src: "/assets/icon-192.png", sizes: "192x192", type: "image/png" },
+    { src: "/assets/icon-512.png", sizes: "512x512", type: "image/png" },
+    { src: "/assets/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
+};

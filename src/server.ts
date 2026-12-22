@@ -7,6 +7,7 @@ import { openDatabase } from "./db/database.js";
 import { Apprise } from "./notify/apprise.js";
 import { createServices } from "./services.js";
 import { createApp } from "./web/app.js";
+import { loadAssets } from "./web/assets.js";
 
 const TICK_MS = 20_000;
 const DEFAULT_PORT = 8791;
@@ -30,10 +31,16 @@ const services = createServices({
 
 let ticking: Promise<void> | null = null;
 function tick(): void {
-  ticking ??= services.watcher.tick().finally(() => (ticking = null));
+  ticking ??= Promise.all([services.watcher.tick(), services.updates.refresh()])
+    .then(() => undefined)
+    .finally(() => (ticking = null));
 }
 
-const server = serve({ fetch: createApp(services).fetch, port, hostname: "0.0.0.0" });
+const app = createApp(services, {
+  assets: loadAssets(fileURLToPath(new URL("./public", import.meta.url))),
+  trustProxy: process.env.TRUST_PROXY === "1",
+});
+const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" });
 const timer = setInterval(tick, TICK_MS);
 services.log.info("started", { version: services.version, dataDir, port });
 tick();
