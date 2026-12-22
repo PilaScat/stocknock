@@ -26,6 +26,8 @@ Rules for the visible texts. They live in `src/i18n/`: `en.ts` and `ui-en.ts` ar
 | hint of a field | 12 words |
 | notice | 12 words, plus the reason if there is one |
 
+`tests/copy-style.test.ts` measures buttons, labels and hints. The words of Apprise are shown as they are, in English.
+
 ## Vocabulary
 
 | Concept | English | Italiano | Not |

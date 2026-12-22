@@ -23,7 +23,7 @@ It needs the key of the app, in `Authorization: Bearer <key>` or in `X-Api-Key: 
 
 - Only open orders are listed. `ready` is true when every item that is not optional can be bought.
 - `total` includes the memory surcharge, and VAT when `vatIncluded` is true.
-- `lastReadAt` is the last complete read of the store, `null` before the first. `problem` says why the last round did not go well.
+- `lastReadAt` is the last complete read of the store, `null` before the first. `problem` says in English why the last round did not go well.
 
 `GET /healthz` answers `{"ok":true}` without a key.
 

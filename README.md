@@ -15,7 +15,14 @@ npm run build
 DATA_DIR=./data node dist/server.js
 ```
 
-The app answers on port 8791, or on `PORT`. The alerts need a Python with Apprise 1.11, given with `APPRISE_PYTHON`.
+| Variable | Default | What it does |
+|---|---|---|
+| `DATA_DIR` | `/data` | where the database is |
+| `PORT` | `8791` | port of the app |
+| `TZ` | the one of the system | dates and times in pages and alerts |
+| `APPRISE_PYTHON` | `python3` | a Python with Apprise 1.11, for the alerts |
+| `TRUST_PROXY` | off | `1` only when nobody can reach the port without going through the proxy |
+| `APP_VERSION` | `dev` | set by the released image; without it there is no notice of new versions |
 
 `npm run test:browser` opens the pages in Edge or Chrome, with an invented store; `BROWSER_PATH` gives another path. `npm run test:live` reads the real stores. With `APPRISE_PYTHON` it also sends a message to a receiver on this computer.
 

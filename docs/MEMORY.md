@@ -19,8 +19,9 @@ Measured on 22/12/2026. None of this is an official API.
 
 - **The five minutes hold everywhere.** The time of the next round is in the database and is claimed before the first request, so a restart, a crash halfway or "Check now" cannot start two rounds within five minutes. A clock that jumps back does not block the rounds.
 - **One request at a time per store**, two to four seconds apart. This is why a full catalogue read takes about twenty seconds.
-- **A refusal stops the round at once**: 401, 403, 429, any 5xx, a redirect, or HTML in place of JSON. The wait doubles from the interval up to six hours; a longer `Retry-After` wins, up to a day. A network failure is not a refusal and keeps the normal pace.
-- **What cannot be read is never "sold out".** One variant in an unexpected format rejects its whole page, and an empty category counts as unread: otherwise a change of format would look like products that disappeared.
+- **A refusal stops the round at once**: 401, 403, 429, any 5xx, a redirect, or HTML in place of JSON. The wait doubles from the interval up to six hours; a longer `Retry-After` wins, up to a day. A network failure is not a refusal and keeps the normal pace. The wait is never shorter than the interval. A home page without a build id is a challenge page, so it is a refusal too.
+- **What cannot be read is never "sold out".** One variant in an unexpected format rejects its whole page, and an empty category counts as unread: otherwise a change of format would look like products that disappeared. A status that is not in `STORE_STATUSES` is an unexpected format as well.
+- **A category that cannot be read is asked again by itself** at the next rounds, not with the whole catalogue: the daily read is dated from its start, and what was not read since then is still due.
 - **An item that leaves its category** is looked for on its product page. It becomes `Unlisted` only when that page does not have it either. An `Unlisted` item is looked for again once a day.
 - **Some product pages redirect to a longer address** (`category/…/collections/…/products/<slug>`), with status 200 and `__N_REDIRECT` in the body. The redirect is followed only to the page of the same product; any other one means that the product is gone.
 - **`PARSER_VERSION`** goes up when the parser reads something new: without it, a 304 would keep the old rows forever.
@@ -40,19 +41,21 @@ Measured on 22/12/2026 on the four stores.
 
 - **Ready** means that every item that is not optional has at least one accepted variant in stock. An order with only optional items, or none, is never ready.
 - **The variant that counts** for the total is the first one in stock in order of preference, otherwise the first of the list. A variant can count for more pieces: three single sensors in place of a pack of three.
-- **An alert compares two snapshots** of the order: the one saved after the last round and the one of now. The first snapshot of an item gives no alert. A round that stops halfway is compared too, because the pages it read are good.
+- **An alert compares two snapshots** of the order: the one saved after the last round and the one of now. The first snapshot of an item gives no alert, and is taken only from what the last round read: an order created or reopened on an old catalogue waits for the next round. A round that stops halfway is compared too, because the pages it read are good.
 - **An edit compares first, then takes a new snapshot**: what the store changed before the edit is still told, what the edit itself changes is not.
 - **The snapshot and the messages are saved in the same transaction**, so a restart neither loses nor repeats an alert. A message leaves the outbox only when Apprise says it went; until then it is tried again, at most every hour, and the later ones for the same destination wait their turn.
+- **State and date belong to one variant.** The table and the message give those of the variant that counts; the headline and the alerts about a return give the first date among the accepted variants, with the name of the variant it belongs to.
+- **A bought order has no cart link**: it would invite to buy it twice.
 - **A deleted order is gone for good**, in any state. A message already in the outbox still goes, because the outbox does not know its order.
 - **A test message skips the outbox**: whoever asks for it sees at once whether it went.
 - **VAT** is worked out on the total of the order, so the sum of the lines with VAT can differ by a cent.
 - **Apprise addresses hold tokens**: they reach Python through stdin, because the arguments of a process can be read by others. They are in clear text in the database, whose file only its owner can read, and they never appear in the log or in an export.
-- **SKUs can contain spaces** (`UACC-G4 Doorbell Pro PoE-Gang Box`), so a pasted line is first tried whole and only then as name and quantity. 41 short names of the EU store belong to two SKUs, one for each plug: there the app asks which one.
+- **SKUs can contain spaces**, so a pasted line is first tried whole and only then as name and quantity. 41 short names of the EU store belong to two SKUs, one for each plug: there the app asks which one.
 
 ## Access
 
 - **One administrator.** The first visitor creates the password, so the app must not be reachable from outside before that.
-- **Passkeys need HTTPS or `localhost`**, a rule of the browsers. On `http://<address>:8791` the page says so and the password stays. A passkey is tied to the host name it was created on.
+- **Passkeys need HTTPS or `localhost`**, a rule of the browsers. On `http://<address>:8791` the page says so and the password stays. A passkey is tied to the full address it was created on, port included: the browser alone would accept it from any other port of the same host.
 - **Five wrong passwords lock the address for fifteen minutes**, also for the right one. The attempt is counted before the password is verified, so parallel requests do not get more. Passkeys are not locked, because they cannot be guessed.
 - **Behind a proxy every visitor has the same address**, so one can lock the others. `TRUST_PROXY=1` takes the last address of `X-Forwarded-For`: only when nobody can reach the port without going through the proxy.
 - **A lost password** is replaced with `docker exec stocknock node dist/reset-password.js`, which prints a new one and closes every session. Changing it from Settings closes the other sessions too.
@@ -64,7 +67,7 @@ Measured on 22/12/2026 on the four stores.
 - **The policy forbids inline styles**, so no `style` attribute: positions in the charts are SVG attributes.
 - **The base rules of `styles.css` are in `@layer base`.** Outside a layer they win over every Tailwind class: a global `border-color` made all the coloured borders grey.
 - **`Enter` in the item form** presses the first submit button of the page, which would be "Move up": a hidden Save comes first.
-- **The port is the sign of the app**: lit, dashed, empty or crossed out, so the state reads without colour. Blue is only for what is available, for links and for the main button.
+- **The port is the sign of the app**: lit, dashed, empty or crossed out, so the state reads without colour. Blue is only for what is available, for what is selected, for links and for the main button.
 - **Thumbnails** come from the image service of the store, loaded by the browser. They are never copied here. They are white or black products on transparent, so the tile behind them is grey in both themes.
 - **The open pages reload by themselves** 45 seconds after the next check, or every 4 seconds while the store is being read, unless something is open or the tab is hidden.
 - **The new version line** asks GitHub once a day, only in a released build.
@@ -73,6 +76,8 @@ Measured on 22/12/2026 on the four stores.
 ## Choices
 
 - `Backorder` counts as available, a preorder does not.
+- A new order starts from the last country chosen in Europe, in a new order or in an edit. An import does not change it.
+- The page tells the kind of problem a store has, in the language of the app; the exact reason, in English, is in the log and in the status API.
 - Optional items are in the total, and the message for the client says so.
 - Discounts for quantity are not worked out.
 - The history keeps the changes of availability of every SKU that is read, not the prices, and never expires.
