@@ -127,6 +127,59 @@ describe("store rounds", () => {
     expect(world.store.requests).toHaveLength(1);
   });
 
+  it("stops at a challenge in place of the home page, before the first build and after a new one", async () => {
+    const first = createWorld();
+    first.store.html = true;
+    expect((await first.sync.round("eu", TRACKED, "timer")).outcome).toBe("refused");
+    expect(first.store.paths()).toEqual(["home"]);
+    expect(first.schedule.state("eu").refusals).toBe(1);
+    world.store.buildId = "build-2";
+    const answer = world.store.fetch;
+    const challenged: typeof fetch = async (input, init) => {
+      const response = await answer(input, init);
+      return new Request(input).url.includes("/_next/data/") ? response : new Response("<html>Checking your browser</html>");
+    };
+    Object.assign(world.store, { fetch: challenged });
+    expect((await nextRound(world.restart())).outcome).toBe("refused");
+    expect(world.store.paths()).toEqual(["category/all-physical-security", "home"]);
+  });
+
+  it("does not take a status it does not know for sold out", async () => {
+    Object.assign(world.store.variant("DOOR-S-EU"), { status: "InStock" });
+    expect(await nextRound(world)).toMatchObject({ outcome: "partial", unread: ["category/all-physical-security"] });
+    expect(world.catalog.find("eu", "DOOR-S-EU")?.status).toBe("Available");
+  });
+
+  it("asks again only for the category it could not read, not for the whole catalogue", async () => {
+    world.store.broken.add("category/all-integrations");
+    world.clock.advance(DAY);
+    expect((await nextRound(world)).outcome).toBe("partial");
+    expect(world.store.paths()).toEqual([...CATEGORY_PATHS]);
+    await nextRound(world);
+    expect(world.store.paths()).toEqual(["category/all-integrations", "category/all-physical-security", "category/all-cloud-gateways"]);
+    world.store.broken.clear();
+    expect((await nextRound(world)).outcome).toBe("read");
+    await nextRound(world);
+    expect(world.store.requests).toHaveLength(2);
+  });
+
+  it("reads the whole catalogue again at the next round when the first time nothing could be read", async () => {
+    const fresh = createWorld();
+    for (const path of CATEGORY_PATHS) fresh.store.broken.add(path);
+    await nextRound(fresh);
+    expect(fresh.schedule.state("eu").catalogReadAt).toBeNull();
+    fresh.store.broken.clear();
+    await nextRound(fresh);
+    expect(fresh.store.paths()).toEqual([...CATEGORY_PATHS]);
+  });
+
+  it("does not call a round that asked for nothing a read", async () => {
+    const readAt = world.schedule.state("eu").lastReadAt;
+    expect(await nextRound(world, [])).toEqual({ outcome: "read", fresh: 0, unchanged: 0 });
+    expect(world.store.requests).toEqual([]);
+    expect(world.schedule.state("eu").lastReadAt).toBe(readAt);
+  });
+
   it("keeps the normal pace when the network is down", async () => {
     world.store.offline = true;
     expect((await nextRound(world)).outcome).toBe("unreachable");

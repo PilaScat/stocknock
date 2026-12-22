@@ -6,7 +6,7 @@ import { systemClock } from "../src/clock.js";
 import { openDatabase, schemaVersion, transaction } from "../src/db/database.js";
 import { createLogger } from "../src/log.js";
 import { parseProductPage, parseTaxRate, redirectIn } from "../src/store/pages.js";
-import { STORE_STATUSES, UNLISTED, isKnownStatus, isPreorderOpen, isPurchasable } from "../src/store/status.js";
+import { STORE_STATUSES, isPreorderOpen, isPurchasable } from "../src/store/status.js";
 import { rawProduct } from "./support/fake-store.js";
 import { createWorld, type World } from "./support/world.js";
 
@@ -76,6 +76,7 @@ describe("page parsing", () => {
 
   it("rejects the whole page for one bad variant, so nothing looks removed", () => {
     expect(() => parseProductPage(page({ status: null }))).toThrow("Unexpected page format");
+    expect(() => parseProductPage(page({ status: "Teleporting" }))).toThrow("Unexpected page format");
     expect(() => parseProductPage(page({ restockEtaAt: "soon" }))).toThrow("not a date");
     expect(() => parseProductPage("nonsense")).toThrow("Unexpected page format at");
   });
@@ -97,7 +98,6 @@ describe("statuses", () => {
   it("counts only what can be ordered now", () => {
     expect(STORE_STATUSES.filter(isPurchasable)).toEqual(["Available", "Backorder"]);
     expect(STORE_STATUSES.filter(isPreorderOpen)).toEqual(["PreOrderRegister", "PreOrderUnlock"]);
-    expect([UNLISTED, "SoldOut", "Teleporting"].map(isKnownStatus)).toEqual([true, true, false]);
   });
 });
 

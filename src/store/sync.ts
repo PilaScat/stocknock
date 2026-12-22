@@ -56,8 +56,8 @@ export class StoreSync {
       if (!(error instanceof StoreError)) throw error;
       return this.#stopped(store, error);
     }
-    this.#schedule.succeeded(store, tally.problem);
-    const { fresh, unchanged, unread } = tally;
+    const { fresh, unchanged, unread, problem } = tally;
+    this.#schedule.succeeded(store, { problem, pages: fresh + unchanged });
     this.#log.info("round read", { store, reason, fresh, unchanged, unread });
     return unread.length === 0 ? { outcome: "read", fresh, unchanged } : { outcome: "partial", fresh, unchanged, unread };
   }
@@ -73,18 +73,22 @@ export class StoreSync {
   }
 
   async #readCategories(store: StoreId, tracked: readonly string[], tally: Tally): Promise<boolean> {
+    const now = this.#clock.now();
     const { catalogReadAt } = this.#schedule.state(store);
-    const isFull = catalogReadAt === null || this.#clock.now() - catalogReadAt >= DAY;
-    const needed = this.#catalog.pagesFor(store, tracked);
-    const paths = isFull ? [...new Set([...CATEGORY_PATHS, ...needed])] : needed;
-    for (const path of paths) await this.#readPage(store, path, tally);
-    if (!isFull || tally.unread.length > 0) return false;
+    const isFull = catalogReadAt === null || now - catalogReadAt >= DAY;
+    const due = isFull ? CATEGORY_PATHS : this.#catalog.notReadSince(store, CATEGORY_PATHS, catalogReadAt);
+    for (const path of new Set([...due, ...this.#catalog.pagesFor(store, tracked)])) await this.#readPage(store, path, tally);
+    if (!isFull || tally.fresh + tally.unchanged === 0) return false;
+    this.#schedule.catalogRead(store, now);
+    if (tally.unread.length === 0) this.#markRemoved(store, tracked);
+    return true;
+  }
+
+  #markRemoved(store: StoreId, tracked: readonly string[]): void {
     const kept = new Set(tracked);
     for (const { sku } of this.#catalog.withoutPage(store)) {
       if (!kept.has(sku)) this.#catalog.markUnlisted(store, sku, this.#clock.now());
     }
-    this.#schedule.catalogRead(store);
-    return true;
   }
 
   async #readLostProducts(store: StoreId, tracked: readonly string[], tally: Tally, isFull: boolean): Promise<void> {

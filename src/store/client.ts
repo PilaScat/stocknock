@@ -69,7 +69,7 @@ export class StoreClient {
   async readBuildId(store: StoreId): Promise<string> {
     const { text } = await this.#request(store, homeUrl(store), { accept: "text/html" });
     const buildId = BUILD_ID.exec(text)?.[1];
-    if (!buildId) throw new StoreError("shape", "The store home page has no build id");
+    if (!buildId) throw new StoreError("refused", "The store home page has no build id");
     return buildId;
   }
 

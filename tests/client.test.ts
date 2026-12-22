@@ -46,8 +46,8 @@ describe("store client", () => {
   });
 
   it("reports a home page without a build id", async () => {
-    await expect(clientWith(() => new Response("<html></html>")).readBuildId("eu")).rejects.toMatchObject({ kind: "shape" });
-    await expect(clientWith(() => new Response(null)).readBuildId("eu")).rejects.toMatchObject({ kind: "shape" });
+    await expect(clientWith(() => new Response("<html></html>")).readBuildId("eu")).rejects.toMatchObject({ kind: "refused" });
+    await expect(clientWith(() => new Response(null)).readBuildId("eu")).rejects.toMatchObject({ kind: "refused" });
   });
 
   it("stops reading an answer that is too large", async () => {

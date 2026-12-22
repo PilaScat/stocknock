@@ -81,11 +81,11 @@ export class RoundSchedule {
     return { granted: true };
   }
 
-  succeeded(store: StoreId, unread: string | null): void {
-    const lastReadAt = unread === null ? this.#clock.now() : null;
+  succeeded(store: StoreId, { problem, pages }: { problem: string | null; pages: number }): void {
+    const lastReadAt = problem === null && pages > 0 ? this.#clock.now() : null;
     this.#db
       .prepare("UPDATE store_state SET refusals = 0, last_error = ?, last_read_at = coalesce(?, last_read_at) WHERE store = ?")
-      .run(unread, lastReadAt, store);
+      .run(problem, lastReadAt, store);
   }
 
   unreachable(store: StoreId, message: string): void {
@@ -106,8 +106,8 @@ export class RoundSchedule {
     this.#db.prepare("UPDATE store_state SET build_id = ?, build_read_at = ? WHERE store = ?").run(buildId, this.#clock.now(), store);
   }
 
-  catalogRead(store: StoreId): void {
-    this.#db.prepare("UPDATE store_state SET catalog_read_at = ? WHERE store = ?").run(this.#clock.now(), store);
+  catalogRead(store: StoreId, at: number): void {
+    this.#db.prepare("UPDATE store_state SET catalog_read_at = ? WHERE store = ?").run(at, store);
   }
 
   #jittered(): number {

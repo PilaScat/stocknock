@@ -8,7 +8,6 @@ import { Pacer } from "../../src/store/pacer.js";
 import { StoreReader } from "../../src/store/reader.js";
 import { CATEGORY_PATHS, REGIONS, isStoreId } from "../../src/store/regions.js";
 import { DEFAULT_INTERVAL_MS, RoundSchedule } from "../../src/store/schedule.js";
-import { isKnownStatus } from "../../src/store/status.js";
 import { StoreSync } from "../../src/store/sync.js";
 import { TaxRates } from "../../src/store/tax.js";
 
@@ -37,9 +36,8 @@ describe.concurrent("the real store", () => {
   it.for(Object.keys(REGIONS).filter(isStoreId))("%s still answers in the format the app reads", async (store, { expect: check }) => {
     const { db, catalog, sync, tax, skip } = liveStore();
     check(await sync.round(store, [], "timer")).toEqual({ outcome: "read", fresh: CATEGORY_PATHS.length, unchanged: 0 });
-    const rows = db.prepare("SELECT sku, status FROM catalog WHERE store = ?").all(store);
+    const rows = db.prepare("SELECT sku FROM catalog WHERE store = ?").all(store);
     check(rows.length).toBeGreaterThan(FEWEST_SKUS);
-    check(rows.filter(({ status }) => !isKnownStatus(String(status)))).toEqual([]);
 
     const tracked = rows.map(({ sku }) => String(sku));
     skip(20 * MINUTE);

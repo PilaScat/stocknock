@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { StoreError } from "../errors.js";
+import { STORE_STATUSES } from "./status.js";
 
 export const PARSER_VERSION = 1;
 
@@ -35,7 +36,7 @@ const variantSchema = z.object({
   sku: z.string().min(1),
   displaySku: z.string().nullish(),
   slug,
-  status: z.string().min(1),
+  status: z.enum(STORE_STATUSES),
   displayPrice: money.nullish(),
   displayPriceWithSurcharges: money.nullish(),
   displayRegularPrice: money.nullish(),

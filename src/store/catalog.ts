@@ -156,6 +156,11 @@ export class Catalog {
     return chosen;
   }
 
+  notReadSince(store: StoreId, paths: readonly PagePath[], at: number): PagePath[] {
+    const read = new Set(this.#db.prepare("SELECT path FROM pages WHERE store = ? AND read_at >= ?").all(store, at).map(({ path }) => String(path)));
+    return paths.filter((path) => !read.has(path));
+  }
+
   withoutPage(store: StoreId): { sku: string; productSlug: string; status: string }[] {
     return this.#db
       .prepare(
