@@ -1,0 +1,63 @@
+name: Store check
+
+on:
+  schedule:
+    - cron: "17 9 * * 3"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: store-check
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Read the four stores
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    env:
+      TITLE: The store answers in a new format
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - name: Read
+        id: read
+        run: |
+          set -o pipefail
+          NO_COLOR=1 npx vitest run --config vitest.live.config.ts tests/live/store.test.ts \
+            --reporter=default --reporter=json --outputFile.json=result.json 2>&1 | tee output.txt
+      - name: Open an issue, unless the store only refused or did not answer
+        if: failure() && steps.read.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          changed=$(jq '[.testResults[].assertionResults[] | select(.status == "failed")
+            | select(.failureMessages | join(" ") | test("outcome: .(refused|unreachable)") | not)] | length' result.json)
+          if [ "$changed" = "0" ]; then
+            echo "::warning::The store refused or did not answer: nothing is known about its format"
+            exit 0
+          fi
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          {
+            echo "The weekly check could not read the store in the format the app knows: $RUN"
+            echo
+            echo '```'
+            tail -n 60 output.txt
+            echo '```'
+          } > body.md
+          if [ -n "$open" ]; then
+            gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body-file body.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body-file body.md
+          fi
