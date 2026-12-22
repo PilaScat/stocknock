@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { systemClock } from "../src/clock.js";
 import { openDatabase, schemaVersion, transaction } from "../src/db/database.js";
+import { MIGRATIONS } from "../src/db/migrations.js";
 import { createLogger } from "../src/log.js";
 import { parseProductPage, parseTaxRate, redirectIn } from "../src/store/pages.js";
 import { STORE_STATUSES, isPreorderOpen, isPurchasable } from "../src/store/status.js";
@@ -153,6 +154,22 @@ describe("database", () => {
       expect({ ...second.prepare("SELECT x, y FROM a").get() }).toEqual({ x: 1, y: null });
       second.close();
       expect(() => openDatabase(path, [])).toThrow("use a newer image");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("opens a database of the first release with its orders", () => {
+    const dir = mkdtempSync(join(tmpdir(), "stocknock-"));
+    const path = join(dir, "test.db");
+    try {
+      const old = openDatabase(path, MIGRATIONS.slice(0, 3));
+      old.exec("INSERT INTO orders (name, store, vat, alerts, created_at) VALUES ('Office', 'eu', 0, '{}', 0)");
+      old.close();
+      const db = openDatabase(path);
+      expect(schemaVersion(db)).toBe(MIGRATIONS.length);
+      expect({ ...db.prepare("SELECT id, name, part_of FROM orders").get() }).toEqual({ id: 1, name: "Office", part_of: null });
+      db.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
