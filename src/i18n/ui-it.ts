@@ -81,6 +81,9 @@ export const uiIt: typeof uiEn = {
     create: "Crea ordine",
     import: "Importa ordini",
     importHint: "Un file esportato da Stocknock",
+    chooseFile: "Scegli file",
+    noFile: "Nessun file scelto",
+    fileChosen: "File scelto",
     importAction: "Importa",
   },
   order: {

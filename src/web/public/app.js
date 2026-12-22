@@ -71,6 +71,14 @@ function bindStoreSelect() {
   show();
 }
 
+function bindFile() {
+  const input = document.querySelector("[data-file]");
+  input?.addEventListener("change", () => {
+    const [file] = input.files;
+    if (file) input.parentElement.querySelector("[data-file-name]").textContent = file.name;
+  });
+}
+
 async function fetchPart(url, selector, options = {}) {
   const response = await fetch(url, { headers: { accept: "text/html" }, ...options });
   const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
@@ -295,6 +303,7 @@ bindTheme();
 bindConfirm();
 bindBusy();
 bindStoreSelect();
+bindFile();
 bindSearch();
 bindShare();
 bindCopy();
