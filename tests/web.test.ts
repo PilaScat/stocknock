@@ -181,6 +181,10 @@ describe("protections", () => {
   });
 });
 
+function everything(id: number): Record<string, string> {
+  return Object.fromEntries(world.orders.get(id).items.map((item) => [`item-${item.id}`, String(item.quantity)]));
+}
+
 describe("order pages", () => {
   it("list the orders with their state and total", async () => {
     world.order([one("DOOR-S-EU"), one("EYE-T-W")], { name: "Clinic", ...ITALY });
@@ -267,7 +271,7 @@ describe("order pages", () => {
     const { id } = world.order([one("DOOR-S-EU")], { name: "Clinic" });
     expect((await visitor.post(`/orders/${id}/archive`)).location).toBe(`/orders/${id}`);
     expect((await visitor.get(`/orders/${id}`)).text).toContain("Only a bought order can be archived");
-    const bought = await visitor.follow(await visitor.post(`/orders/${id}/purchase`));
+    const bought = await visitor.follow(await visitor.post(`/orders/${id}/purchase`, everything(id)));
     expect(bought.text).toContain("Bought on 22 Dec 2026");
     expect(bought.text).not.toContain("Availability, last 30 days");
     expect((await visitor.get(`/orders/${id}/edit`)).location).toBe(`/orders/${id}`);
@@ -278,12 +282,48 @@ describe("order pages", () => {
     expect((await visitor.get("/?state=archived")).text).toContain("Clinic");
     await visitor.post(`/orders/${id}/reopen`);
     expect(world.orders.get(id).state).toBe("open");
-    await visitor.post(`/orders/${id}/purchase`);
+    await visitor.post(`/orders/${id}/purchase`, everything(id));
     const deleted = await visitor.post(`/orders/${id}/delete`);
     expect(deleted.location).toBe("/?state=purchased");
     expect((await visitor.follow(deleted)).text).toContain("Order deleted");
     expect((await visitor.get("/")).text).not.toContain("Order deleted");
     expect(() => world.orders.get(id)).toThrow();
+  });
+
+  it("buy in several goes, with the total of the whole order", async () => {
+    const { id, items } = world.order([{ ...one("DOOR-S-EU"), quantity: 3 }, one("EYE-T-W")], { name: "Clinic", ...ITALY });
+    const [sensors = 0, turret = 0] = items.map((item) => item.id);
+    const before = await visitor.get(`/orders/${id}`);
+    expect(before.text).not.toContain("Already bought");
+    const form = await visitor.get(`/orders/${id}/purchase`);
+    const presets = [...form.body.matchAll(/<input id="item-(\d+)"[^>]*max="(\d+)"[^>]*value="(\d+)"/g)].map(([, item, max, value]) => [Number(item), max, value]);
+    expect(presets).toEqual([[sensors, "3", "3"], [turret, "1", "0"]]);
+
+    const refused = await visitor.post(`/orders/${id}/purchase`, { [`item-${sensors}`]: "0", [`item-${turret}`]: "0" });
+    expect((await visitor.follow(refused)).text).toContain("No item is marked as bought");
+    expect((await visitor.follow(await visitor.post(`/orders/${id}/purchase`, { [`item-${sensors}`]: "4" }))).text).toContain("Some fields are not valid");
+
+    const rest = await visitor.follow(await visitor.post(`/orders/${id}/purchase`, { [`item-${sensors}`]: "2", [`item-${turret}`]: "0" }));
+    expect(rest.text).toContain("Marked as bought, the rest stays open");
+    expect(rest.text).toMatch(/Already bought Bought on 22 Dec 2026 1 item €85\.40 Total of the whole order €\d+\.\d\d Prices VAT included/);
+    const total = (text: string, label: string) => new RegExp(`${label} €([\\d.,]+)`).exec(text)?.[1];
+    expect(total(rest.text, "Total of the whole order")).toBe(total(before.text, "Total"));
+
+    const part = id + 1;
+    const bought = await visitor.get(`/orders/${part}`);
+    expect(bought.body).toContain(`href="/orders/${id}"`);
+    expect(bought.text).toContain("Whole order");
+    expect(bought.text).toContain("Put items back");
+    const file = await visitor.get(`/orders/${id}/export`);
+    const imported = await visitor.post("/orders/import", { back: "/orders/new", file: new File([file.body], "clinic.json") });
+    expect(imported.location).toBe("/");
+    expect(world.orders.parts(part + 1).map((order) => order.id)).toEqual([part + 2]);
+
+    expect((await visitor.post(`/orders/${part}/reopen`)).location).toBe(`/orders/${id}`);
+    expect(world.orders.get(id).items).toEqual(items);
+    world.orders.purchase(id);
+    expect((await visitor.get(`/orders/${id}/purchase`)).location).toBe(`/orders/${id}`);
+    expect((await visitor.get(`/orders/${id}`)).text).toContain("Reopen");
   });
 
   it("export and import", async () => {
@@ -400,7 +440,7 @@ describe("item pages", () => {
     expect(world.orders.get(id).items[0]?.choices).toHaveLength(1);
     const ghost = world.order([one("GHOST")]);
     expect((await visitor.get(`/orders/${ghost.id}/items/${ghost.items[0]?.id ?? 0}`)).text).toContain("GHOST");
-    await visitor.post(`/orders/${ghost.id}/purchase`);
+    await visitor.post(`/orders/${ghost.id}/purchase`, everything(ghost.id));
     expect((await visitor.get(`/orders/${ghost.id}/items/${ghost.items[0]?.id ?? 0}`)).location).toBe(`/orders/${ghost.id}`);
   });
 });
@@ -426,7 +466,7 @@ describe("share page", () => {
     const { id } = world.order([one("DOOR-S-EU")]);
     world.store.cartAnswer = () => ({ errors: [{ message: "changed" }] });
     expect((await visitor.post(`/orders/${id}/share`, { prices: "strange", locale: "xx" })).text).toContain("the store did not create it");
-    await visitor.post(`/orders/${id}/purchase`);
+    await visitor.post(`/orders/${id}/purchase`, everything(id));
     expect((await visitor.post(`/orders/${id}/share`)).text).not.toContain("No cart link");
     expect((await visitor.get(`/orders/${world.order([]).id}/share`)).status).toBe(303);
   });
@@ -572,7 +612,7 @@ describe("both languages", () => {
   it.each(["en", "it"] as const)("write every page without holes, in %s", async (language) => {
     world.settings.save({ language });
     const { id, items } = world.order([one("GATE-ONE-EU"), { choices: [{ sku: "EYE-T-W" }, { sku: "EYE-T-B" }] }, one("GHOST")], ITALY);
-    const paths = ["/", "/?state=archived", "/orders/new", `/orders/${id}`, `/orders/${id}/edit`, `/orders/${id}/add?q=eye`, `/orders/${id}/items/${items[1]?.id ?? 0}`, `/orders/${id}/share`, "/settings", "/nothing"];
+    const paths = ["/", "/?state=archived", "/orders/new", `/orders/${id}`, `/orders/${id}/edit`, `/orders/${id}/add?q=eye`, `/orders/${id}/items/${items[1]?.id ?? 0}`, `/orders/${id}/share`, `/orders/${id}/purchase`, "/settings", "/nothing"];
     for (const path of paths) {
       const { body, text } = await visitor.get(path);
       expect(body, path).toContain(`<html lang="${language}">`);

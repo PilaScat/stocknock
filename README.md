@@ -21,6 +21,7 @@
 
 - **Several orders at once**, each with its items, quantities, optional items and accepted variants, for example three single sensors in place of a pack of three. An order is ready when every item it needs is available.
 - **Alerts** when an order is ready or no longer is, when a single item comes back or runs out, when a return date or a price changes. One message for each order at each check, on Telegram, email and the other services of [Apprise](https://github.com/caronc/apprise), or straight on the phone or computer, through its browser.
+- **Bought in one go or in several**: what was bought keeps its prices, the rest stays open with its alerts, and the total of the whole order stays in sight.
 - **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
 - **Message for the client**: items, links and total, ready to send, with a link to the cart already filled.
 - **Availability of the last 30 days**, item by item.
