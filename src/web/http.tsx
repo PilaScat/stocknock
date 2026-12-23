@@ -7,7 +7,7 @@ import type { SecureHeadersVariables } from "hono/secure-headers";
 import { ZodError, type ZodType } from "zod";
 import { AccessError, SESSION_MS } from "../access/access.js";
 import { SECOND } from "../clock.js";
-import { copyFor, type Copy } from "../i18n/index.js";
+import { copyFor, type Copy, type Locale } from "../i18n/index.js";
 import { DestinationError } from "../notify/destinations.js";
 import { OrderError } from "../orders/orders.js";
 import type { Services } from "../services.js";
@@ -75,21 +75,14 @@ function unreachedBy({ destinations, outbox }: Services): string[] {
   return destinations.list().flatMap(({ id, name }) => (failing.has(id) ? [name] : []));
 }
 
+export function strangerView(c: Ctx, { timeZone, clock, version }: Services, locale: Locale): View {
+  return { copy: copyFor(locale), locale, timeZone, now: clock.now(), nonce: c.get("secureHeadersNonce") ?? "", version, newerVersion: null, signedIn: false, unreached: [], flash: null };
+}
+
 export function viewFor(c: Ctx, services: Services): View {
   const locale = services.settings.pageLocale(c.req.header("accept-language"));
   const signedIn = services.access.isOpen(sessionToken(c));
-  return {
-    copy: copyFor(locale),
-    locale,
-    timeZone: services.timeZone,
-    now: services.clock.now(),
-    nonce: c.get("secureHeadersNonce") ?? "",
-    version: services.version,
-    newerVersion: services.updates.newer(),
-    signedIn,
-    unreached: signedIn ? unreachedBy(services) : [],
-    flash: null,
-  };
+  return { ...strangerView(c, services, locale), newerVersion: services.updates.newer(), signedIn, unreached: signedIn ? unreachedBy(services) : [] };
 }
 
 export interface PageOptions {

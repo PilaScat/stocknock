@@ -16,6 +16,7 @@ import { ordersRoutes } from "./routes/orders.js";
 import { purchaseRoutes } from "./routes/purchase.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { shareRoutes } from "./routes/share.js";
+import { isSharedPath, sharedProblem, sharedRoutes } from "./routes/shared.js";
 import { statusOf } from "./status.js";
 import { IMAGE_SERVICE } from "./parts/thumbnail.js";
 
@@ -86,6 +87,8 @@ export function createApp(services: Services, { assets = new Map(), trustProxy =
     c.body(JSON.stringify(MANIFEST), 200, { "content-type": "application/manifest+json", "cache-control": "public, max-age=86400" }),
   );
 
+  sharedRoutes(app, services);
+
   app.use(async (c, next) => {
     c.set("view", viewFor(c, services));
     await next();
@@ -114,7 +117,7 @@ export function createApp(services: Services, { assets = new Map(), trustProxy =
     if (error instanceof OrderError && error.code === "missing") return problemPage(c, 404);
     if (error instanceof HTTPException && error.status === 403) return problemPage(c, 403);
     services.log.error("request failed", { path: c.req.path, error });
-    return problemPage(c, 500);
+    return isSharedPath(c.req.path) ? sharedProblem(c, services, 500) : problemPage(c, 500);
   });
 
   return app;

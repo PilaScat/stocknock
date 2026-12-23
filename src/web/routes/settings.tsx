@@ -4,7 +4,7 @@ import { z } from "zod";
 import { MINUTE } from "../../clock.js";
 import { LOCALE_NAMES, copyFor, type Copy } from "../../i18n/index.js";
 import type { Services } from "../../services.js";
-import { AUTOMATIC, LANGUAGE_CHOICES, MAX_INTERVAL_MINUTES, MAX_STORE_ALERT_HOURS } from "../../settings.js";
+import { AUTOMATIC, LANGUAGE_CHOICES, MAX_INTERVAL_MINUTES, MAX_STORE_ALERT_HOURS, isSiteAddress } from "../../settings.js";
 import { MIN_INTERVAL_MS } from "../../store/schedule.js";
 import { MAX_PASSKEY_NAME } from "../../access/passkeys.js";
 import { MAX_PASSWORD } from "../../access/passwords.js";
@@ -194,6 +194,20 @@ function AlertOptionsSection({ services, view }: { services: Services; view: Vie
   );
 }
 
+function SharedPagesSection({ services, view }: { services: Services; view: View }) {
+  const { settings: text, actions } = view.copy.ui;
+  return (
+    <SettingsSection title={text.sharedPages} hint={text.sharedPagesHint}>
+      <form method="post" action="/settings/shared-pages" class="flex flex-col items-start gap-5">
+        <Field id="public-address" label={text.publicAddress} hint={text.publicAddressHint} class="w-full max-w-96">
+          <input id="public-address" name="publicAddress" inputmode="url" maxlength={MAX_ADDRESS} autocomplete="off" spellcheck={false} value={services.settings.values().publicAddress} class={cx(inputClass, "font-mono text-[13px]")} />
+        </Field>
+        <Button label={actions.save} />
+      </form>
+    </SettingsSection>
+  );
+}
+
 function AccessSection({ services, view }: { services: Services; view: View }) {
   const { settings: text, actions, access, errors } = view.copy.ui;
   const passkeys = services.passkeys.list();
@@ -274,6 +288,7 @@ function settingsPage(c: Ctx, services: Services) {
         <Checks services={services} view={view} />
         <DestinationsSection services={services} view={view} />
         <AlertOptionsSection services={services} view={view} />
+        <SharedPagesSection services={services} view={view} />
         <AccessSection services={services} view={view} />
         <StatusSection services={services} view={view} />
         <SettingsSection title={text.transfer}>
@@ -319,6 +334,17 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
         summaryAt: textOf(form, "summaryAt"),
         summaryAlsoAt: textOf(form, "summaryAlsoAt"),
       });
+      setFlash(c, notices.saved);
+    });
+  });
+
+  app.post("/settings/shared-pages", async (c) => {
+    const form = await c.req.formData();
+    const { errors, notices } = c.get("view").copy.ui;
+    const publicAddress = textOf(form, "publicAddress");
+    return attempt(c, "/settings", () => {
+      if (!isSiteAddress(publicAddress)) return setFlash(c, errors.site, "danger");
+      settings.save({ publicAddress });
       setFlash(c, notices.saved);
     });
   });

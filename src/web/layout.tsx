@@ -40,25 +40,33 @@ function Delivery({ view }: { view: View }) {
   );
 }
 
+export function Head({ title, view, children }: { title: string; view: View; children?: Child }) {
+  return (
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="color-scheme" content="light dark" />
+      <title>{`${title} · Stocknock`}</title>
+      <script nonce={view.nonce}>{raw(THEME_BOOT)}</script>
+      <link rel="stylesheet" href={`/assets/app.css?v=${view.version}`} />
+      <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+      <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
+      <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+      <meta name="theme-color" content="#141415" media="(prefers-color-scheme: dark)" />
+      {children}
+    </head>
+  );
+}
+
 export function Layout({ title, section, view, reloadAfterMs, children }: LayoutProps) {
   const { ui } = view.copy;
   return (
     <html lang={view.locale}>
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="color-scheme" content="light dark" />
-        <title>{`${title} · Stocknock`}</title>
-        <script nonce={view.nonce}>{raw(THEME_BOOT)}</script>
-        <link rel="stylesheet" href={`/assets/app.css?v=${view.version}`} />
-        <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
-        <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
+      <Head title={title} view={view}>
         <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
-        <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#141415" media="(prefers-color-scheme: dark)" />
         <script src={`/assets/app.js?v=${view.version}`} type="module" nonce={view.nonce}></script>
-      </head>
+      </Head>
       <body
         class="flex min-h-screen flex-col antialiased"
         data-reload-after={reloadAfterMs === undefined ? undefined : String(Math.round(reloadAfterMs))}

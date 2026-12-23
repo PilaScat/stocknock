@@ -29,6 +29,7 @@ function orderPage(c: Ctx, services: Services, order: Order) {
   const summary = services.orders.summary(order);
   const isOpen = order.state === "open";
   const hasItems = summary.lines.length > 0;
+  const isShared = services.sharedPages.of(order.id) !== null;
   const parts = services.orders.parts(order.id).map((part) => ({ part, summary: services.orders.summary(part) }));
   return page(
     c,
@@ -38,7 +39,7 @@ function orderPage(c: Ctx, services: Services, order: Order) {
           {isOpen ? <LinkButton href={`/orders/${order.id}/edit`} look="quiet" icon="pencil" label={ui.order.edit} class="max-sm:order-last" /> : null}
           {isOpen && hasItems ? <LinkButton href={`/orders/${order.id}/add`} icon="plus" label={ui.order.addItems} /> : null}
           {order.partOf === null ? null : <LinkButton href={`/orders/${order.partOf}`} label={ui.order.whole} />}
-          {hasItems ? <LinkButton href={`/orders/${order.id}/share`} look="primary" icon="share" label={ui.order.share} class="max-sm:order-first" /> : null}
+          {hasItems || isShared ? <LinkButton href={`/orders/${order.id}/share`} look={hasItems ? "primary" : "secondary"} icon="share" label={ui.order.share} class="max-sm:order-first" /> : null}
       </PageHead>
       {isOpen ? <StoreLine store={order.store} services={services} view={view} back={`/orders/${order.id}`} /> : null}
       {hasItems ? (
