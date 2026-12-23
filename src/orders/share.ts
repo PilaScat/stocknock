@@ -20,13 +20,17 @@ export function sharedPricesFor(summary: OrderSummary): SharedPrices[] {
   return summary.taxRate === null ? ["none", "net"] : [...SHARED_PRICES];
 }
 
+export function pricesShown(summary: OrderSummary, wanted: SharedPrices): SharedPrices {
+  return sharedPricesFor(summary).includes(wanted) ? wanted : "net";
+}
+
 export function defaultSharedPrices(order: Order, summary: OrderSummary): SharedPrices {
   return order.vat && summary.taxRate !== null ? "gross" : "net";
 }
 
 export function shareMessage(order: Order, summary: OrderSummary, options: ShareOptions): string {
   const copy = copyFor(options.locale);
-  const prices = sharedPricesFor(summary).includes(options.prices) ? options.prices : "net";
+  const prices = pricesShown(summary, options.prices);
   const amount = (net: number) => formatMoney(prices === "gross" ? net + vatOf(net, summary.taxRate ?? 0) : net, summary.currency, options.locale);
   const lines = summary.lines.map((line) => lineText(line, order, copy, options.locale, prices === "none" ? null : amount));
   const seenAt = Math.min(...summary.lines.map(({ pick }) => pick.entry?.seenAt ?? options.now), options.now);

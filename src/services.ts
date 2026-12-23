@@ -11,6 +11,7 @@ import { QuietHours } from "./notify/quiet.js";
 import { WebPush } from "./notify/web-push.js";
 import { Carts } from "./orders/carts.js";
 import { Orders } from "./orders/orders.js";
+import { SharedPages } from "./orders/shared-pages.js";
 import { Settings } from "./settings.js";
 import { Catalog } from "./store/catalog.js";
 import { StoreClient } from "./store/client.js";
@@ -51,6 +52,7 @@ export interface Services {
   tax: TaxRates;
   orders: Orders;
   carts: Carts;
+  sharedPages: SharedPages;
   push: WebPush;
   destinations: Destinations;
   quiet: QuietHours;
@@ -68,7 +70,8 @@ export function createServices(options: ServicesOptions): Services {
   const updates = new Updates({ settings, clock, version, fetch: options.fetch });
   const push = new WebPush({ settings, clock, fetch: options.fetch });
   const destinations = new Destinations({ db, notifier, push });
-  const log = createLogger({ secrets: () => [settings.statusKey(), ...destinations.secrets()], sink: options.sink, now: () => clock.now() });
+  const sharedPages = new SharedPages(db);
+  const log = createLogger({ secrets: () => [settings.statusKey(), ...destinations.secrets(), ...sharedPages.secrets()], sink: options.sink, now: () => clock.now() });
   const schedule = new RoundSchedule(db, clock, () => settings.values().intervalMinutes * MINUTE);
   const client = new StoreClient({ pacer: new Pacer(clock), userAgent: `Stocknock/${version}`, fetch: options.fetch });
   const reader = new StoreReader(client, schedule, clock);
@@ -83,5 +86,5 @@ export function createServices(options: ServicesOptions): Services {
   const silence = new StoreSilence({ db, orders, schedule, settings, outbox, clock, timeZone });
   const digest = new Digest({ orders, settings, outbox, clock, timeZone });
   const watcher = new Watcher({ orders, sync, schedule, tax, watch, silence, digest, outbox, clock, log });
-  return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, push, destinations, quiet, outbox, watcher, log };
+  return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, sharedPages, push, destinations, quiet, outbox, watcher, log };
 }

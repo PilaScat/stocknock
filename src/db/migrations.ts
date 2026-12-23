@@ -173,4 +173,11 @@ export const MIGRATIONS: readonly string[] = [
   ) STRICT;
   INSERT INTO price_history (store, sku, at, price) SELECT store, sku, unixepoch() * 1000, price + surcharge FROM catalog WHERE price IS NOT NULL;
   `,
+  `
+  CREATE TABLE shared_pages (
+    order_id INTEGER PRIMARY KEY REFERENCES orders (id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    prices TEXT NOT NULL CHECK (prices IN ('none', 'net', 'gross'))
+  ) STRICT;
+  `,
 ];
