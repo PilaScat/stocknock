@@ -3,40 +3,52 @@ import { html } from "hono/html";
 import type { Child } from "hono/jsx";
 import { preferredLocale } from "../../i18n/index.js";
 import type { Order } from "../../orders/model.js";
-import { pricesShown } from "../../orders/share.js";
 import type { SharedPage } from "../../orders/shared-pages.js";
 import type { Services } from "../../services.js";
 import { PageHead } from "../components.js";
 import { strangerView, type Ctx, type Env } from "../http.js";
 import { Head } from "../layout.js";
-import { OrderTable } from "../parts/order-table.js";
-import { PortPanel } from "../parts/port.js";
-import { Purchases } from "../parts/purchases.js";
-import { stateLine } from "../parts/state-line.js";
-import { moment, type View } from "../view.js";
+import { SharedSheet } from "../parts/shared-sheet.js";
+import { moment, sentence, type View } from "../view.js";
 
 const SHARED_PATH = /^\/shared(\/|$)/;
+const REFRESH_SECONDS = 60;
 
 export function isSharedPath(path: string): boolean {
   return SHARED_PATH.test(path);
 }
 
-function respond(c: Ctx, view: View, { title, status = 200 }: { title: string; status?: 200 | 404 | 500 }, children: Child): Response | Promise<Response> {
+interface Answer {
+  title: string;
+  status?: 200 | 404 | 500;
+  isLive?: boolean;
+}
+
+function respond(c: Ctx, view: View, { title, status = 200, isLive = false }: Answer, children: Child): Response | Promise<Response> {
   c.header("cache-control", "no-store");
   c.header("x-robots-tag", "noindex");
   return c.html(
     html`<!doctype html>${(
         <html lang={view.locale}>
-          <Head title={title} view={view} />
-          <body class="flex min-h-screen flex-col antialiased">
-            <header class="border-b bg-card">
-              <p class="mx-auto flex h-14 w-full max-w-[1200px] items-center gap-2.5 px-4 text-[17px] font-semibold sm:px-6">
-                <img src="/assets/logo.svg" alt="" width="24" height="24" class="size-6" />
-                Stocknock
-              </p>
+          <Head title={title} view={view}>
+            {isLive ? (
+              <>
+                <script type="module" src={`/assets/shared.js?v=${view.version}`} />
+                <noscript>
+                  <meta http-equiv="refresh" content={String(REFRESH_SECONDS)} />
+                </noscript>
+              </>
+            ) : null}
+          </Head>
+          <body class="mx-auto flex min-h-screen w-full max-w-[928px] flex-col px-4 antialiased sm:px-6">
+            <header class="flex items-center gap-2 pt-6 text-sm font-medium text-ink-2 sm:pt-8">
+              <img src="/assets/logo.svg" alt="" width="20" height="20" class="size-5" />
+              Stocknock
             </header>
-            <main class="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
-            <footer class="mx-auto w-full max-w-[1200px] px-4 py-6 text-sm text-ink-2 sm:px-6">{view.copy.ui.footer.disclaimer}</footer>
+            <main data-live={status === 500 ? undefined : "true"} class="flex flex-1 flex-col gap-6 py-6">
+              {children}
+            </main>
+            <footer class="pt-4 pb-8 text-sm text-ink-2">{view.copy.ui.footer.disclaimer}</footer>
           </body>
         </html>
       )}`,
@@ -55,15 +67,11 @@ export function sharedProblem(c: Ctx, services: Services, status: 404 | 500): Re
   return respond(c, view, { title, status }, <PageHead title={title} lead={status === 404 ? shared.gone : shared.failure} />);
 }
 
-function LastRead({ order, services, view }: { order: Order; services: Services; view: View }) {
+function sourceLine(order: Order, services: Services, view: View): string {
   const { ui, stores } = view.copy;
   const { lastReadAt } = services.schedule.state(order.store);
-  return (
-    <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
-      <span class="font-medium text-ink">{ui.shared.store(stores[order.store])}</span>
-      <span>{lastReadAt === null ? ui.store.neverRead : ui.store.lastRead(moment(view, lastReadAt))}</span>
-    </p>
-  );
+  const lastRead = lastReadAt === null ? ui.store.neverRead : ui.store.lastRead(moment(view, lastReadAt));
+  return sentence(ui.shared.store(stores[order.store]), order.state === "open" ? lastRead : null, ui.shared.live);
 }
 
 function sharedPage(c: Ctx, services: Services, page: SharedPage): Response | Promise<Response> {
@@ -72,21 +80,13 @@ function sharedPage(c: Ctx, services: Services, page: SharedPage): Response | Pr
   const order = orders.get(page.orderId);
   const summary = orders.summary(order);
   const parts = orders.parts(order.id).map((part) => ({ part, summary: orders.summary(part) }));
-  const hasItems = summary.lines.length > 0;
   return respond(
     c,
     view,
-    { title: view.copy.ui.shared.title },
+    { title: view.copy.ui.shared.title, isLive: true },
     <>
-      <PageHead title={order.name} lead={stateLine(order, summary, view)} />
-      {order.state === "open" ? <LastRead order={order} services={services} view={view} /> : null}
-      {hasItems ? (
-        <>
-          <PortPanel lines={summary.lines} view={view} />
-          <OrderTable order={order} summary={summary} view={view} shared={pricesShown(summary, page.prices)} />
-        </>
-      ) : null}
-      {parts.length > 0 ? <Purchases order={order} summary={summary} parts={parts} view={view} shared={page.prices} /> : null}
+      <PageHead title={order.name} lead={sourceLine(order, services, view)} />
+      <SharedSheet order={order} summary={summary} parts={parts} prices={page.prices} view={view} />
     </>,
   );
 }

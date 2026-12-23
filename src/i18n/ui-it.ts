@@ -193,7 +193,7 @@ export const uiIt: typeof uiEn = {
   share: {
     title: "Condividi",
     prices: "Prezzi",
-    priceChoices: { none: "Senza prezzi", net: "IVA esclusa", gross: "IVA inclusa" },
+    priceChoices: { none: "Senza prezzi", net: "IVA esclusa", gross: "IVA inclusa", both: "IVA esclusa e inclusa" },
     withoutTax: "Tasse escluse",
     language: "Lingua",
     message: "Messaggio",
@@ -211,6 +211,8 @@ export const uiIt: typeof uiEn = {
     link: "Link",
     deleteHint: "Il link smette subito di funzionare",
     store: (store) => `Store UniFi ${store}`,
+    live: "Aggiornamento automatico",
+    each: (price) => `${price} l'uno`,
     gone: "La pagina non esiste, o non è più condivisa",
     failure: "La pagina può riaprirsi fra qualche minuto",
   },

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DAY } from "../src/clock.js";
-import type { SharedPrices } from "../src/orders/share.js";
+import { openDatabase } from "../src/db/database.js";
+import { MIGRATIONS } from "../src/db/migrations.js";
+import type { PagePrices } from "../src/orders/shared-pages.js";
 import { ORIGIN, Visitor, type Visit } from "./support/visitor.js";
 import { createWorld, type World } from "./support/world.js";
 
@@ -26,7 +28,7 @@ const token = (id: number) => world.sharedPages.of(id)?.token ?? "";
 const link = (id: number) => `/shared/${token(id)}`;
 const withoutNonce = ({ body }: Visit) => body.replace(/nonce="[^"]*"/g, "");
 
-async function share(id: number, prices: SharedPrices): Promise<string> {
+async function share(id: number, prices: PagePrices): Promise<string> {
   await visitor.post(`/orders/${id}/shared-page`, { prices });
   return link(id);
 }
@@ -51,8 +53,22 @@ describe("shared page", () => {
     const page = await guest.get(await share(id, "gross"));
     expectPublic(page, 200);
     expect(page.body).toContain("<title>Shared page · Stocknock</title>");
-    for (const text of ["Harbour office", "UniFi store Europe", "Checked at", "Eye Turret", "Bought on", "Total of the whole order"]) expect(page.text).toContain(text);
+    for (const text of ["Harbour office", "UniFi store Europe, checked at", "updates automatically", "Eye Turret", "Bought on"]) expect(page.text).toContain(text);
+    expect(page.body).toContain('src="/assets/shared.js?v=test"');
     expect(guest.setCookies).toEqual([]);
+  });
+
+  it("puts the items under their state, what is missing first, and never gives a state to what was bought", async () => {
+    const { id, items } = world.order([one("GATE-ONE-EU"), { quantity: 2, ...one("DOOR-S-EU") }, one("EYE-T-W"), { ...one("PATCH-100%"), optional: true }], { name: "Harbour office", ...ITALY });
+    world.orders.purchase(id, new Map([[items[0]?.id ?? 0, 1]]));
+    const path = await share(id, "net");
+    const open = await guest.get(path);
+    expect(open.text).toMatch(/2 of 3 available, next return 31 Dec 2026[\s\S]*Return announced or preorder\s*1 item[\s\S]*Eye Turret, White[\s\S]*Sold out, expected back on 31 Dec 2026[\s\S]*Available\s*2 items[\s\S]*Door Sensor[\s\S]*Patch Cable[\s\S]*Optional[\s\S]*Bought on[^<]*1 item[\s\S]*Gate One/);
+    world.orders.purchase(id, new Map(items.slice(1).map((item) => [item.id, item.quantity])));
+    const bought = await guest.get(path);
+    expect(bought.text).toContain("4 items");
+    expect(bought.text).not.toMatch(/Available|Sold out|Return announced|Checked at/);
+    expect(bought.body).not.toContain('class="h-7');
   });
 
   it("gives the prices chosen: none, without VAT, or with VAT on every line", async () => {
@@ -60,23 +76,41 @@ describe("shared page", () => {
     const none = await guest.get(await share(id, "none"));
     expectPublic(none, 200);
     expect(none.text).not.toMatch(CURRENCY);
-    expect(none.text).not.toContain("Unit price");
+    expect(none.text).not.toMatch(/VAT|Total/);
     const net = await guest.get(await share(id, "net"));
     expectPublic(net, 200);
     expect(net.text).toContain("€35.00");
-    expect(net.text).toContain("VAT excluded");
+    expect(net.text).toMatch(/Total, without VAT\s*€249\.00/);
+    expect(net.text).not.toContain("With VAT");
     const gross = await guest.get(await share(id, "gross"));
     expectPublic(gross, 200);
     expect(gross.text).toContain("€42.70");
     expect(gross.text).not.toContain("€35.00");
-    expect(gross.text).toContain("VAT included");
+    expect(gross.text).toMatch(/Total, with VAT\s*€303\.78/);
+    expect(gross.text).not.toContain("Without VAT");
+  });
+
+  it("gives both prices side by side, with the VAT between the two totals", async () => {
+    const { id } = world.order([{ quantity: 2, ...one("DOOR-S-EU") }, one("EYE-T-W")], ITALY);
+    const both = await guest.get(await share(id, "both"));
+    expectPublic(both, 200);
+    expect(both.text).toMatch(/Without VAT\s*€249\.00\s*VAT 22%\s*€54\.78\s*With VAT\s*€303\.78/);
+    expect(both.text).toMatch(/Door Sensor[\s\S]*€70\.00\s*€35\.00 each[\s\S]*€85\.40\s*€42\.70 each/);
+  });
+
+  it("offers no VAT for a store that gives no rate", async () => {
+    await world.sync.round("us", [], "timer");
+    const { id } = world.order([one("DOOR-S-EU")], { store: "us" });
+    const page = await guest.get(await share(id, "both"));
+    expect(page.text).toContain("Total, without taxes");
+    expect(page.text).not.toContain("VAT");
+    expect((await visitor.get(box(id))).body).not.toContain('value="both"');
   });
 
   it("falls back to prices without VAT when the rate is not known", async () => {
     const { id } = world.order([one("DOOR-S-EU")], { vat: true, country: "FR" });
     const page = await guest.get(await share(id, "gross"));
-    expect(page.text).toContain("€35.00");
-    expect(page.text).toContain("VAT excluded");
+    expect(page.text).toMatch(/Total, without VAT\s*€35\.00/);
   });
 
   it("is the same page for who is signed in, in the language of the browser", async () => {
@@ -148,7 +182,7 @@ describe("shared page box in Share", () => {
     await visitor.post(`/orders/${id}/shared-page/delete`);
     expectPublic(await guest.get(`/shared/${first}`), 404);
     await visitor.post(`/orders/${id}/shared-page`, { prices: "strange" });
-    expect(world.sharedPages.of(id)?.prices).toBe("gross");
+    expect(world.sharedPages.of(id)?.prices).toBe("both");
     expect(token(id)).not.toBe(first);
     await guest.get(link(id));
     expect(world.store.requests).toHaveLength(requests);
@@ -195,6 +229,17 @@ describe("shared page box in Share", () => {
     const plain = new Visitor(world, {}, "http://192.0.2.10:8791");
     plain.cookies.set("stocknock_session", visitor.cookies.get("stocknock_session") ?? "");
     expect((await plain.get(box(id), { host: "192.0.2.10:8791" })).body).toContain(`value="http://192.0.2.10:8791${link(id)}"`);
+  });
+
+  it("keeps the links made before both prices could be chosen", () => {
+    const old = openDatabase(":memory:", MIGRATIONS.slice(0, 7));
+    old.exec("INSERT INTO orders (id, name, store, vat, alerts, state, created_at) VALUES (1, 'Office', 'eu', 0, '{}', 'open', 0)");
+    old.exec("INSERT INTO shared_pages (order_id, token, prices) VALUES (1, 'old-code', 'gross')");
+    old.exec(MIGRATIONS[7] ?? "");
+    old.exec("UPDATE shared_pages SET prices = 'both'");
+    expect(old.prepare("SELECT order_id, token, prices FROM shared_pages").all().map((row) => ({ ...row }))).toEqual([{ order_id: 1, token: "old-code", prices: "both" }]);
+    old.exec("DELETE FROM orders");
+    expect(old.prepare("SELECT COUNT(*) AS n FROM shared_pages").get()?.n).toBe(0);
   });
 
   it("survives a restart", async () => {

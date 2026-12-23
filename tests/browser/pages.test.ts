@@ -289,7 +289,7 @@ describe("orders", () => {
     await page.until("document.querySelector('[data-copy=message]').innerText.trim() === 'Copied'");
   });
 
-  it("shares a page that follows the theme and the language of who opens it, without a script of the app", async () => {
+  it("shares a page that follows the theme and the language of who opens it, with nothing to act on", async () => {
     const { id } = world.order([{ choices: [{ sku: "DOOR-S-EU" }] }], { vat: true, country: "IT" });
     await page.open(`${base}/orders/${id}/share`);
     await page.until("document.getElementById('message') !== null");
@@ -303,10 +303,46 @@ describe("orders", () => {
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
     await page.open(link);
     expect(await page.run("document.documentElement.classList.contains('dark')")).toBe(true);
-    expect(await page.run("document.querySelectorAll('script[src], form, button, a[href^=\"/\"]').length")).toBe(0);
+    expect(await page.run("document.querySelectorAll('form, button, a[href^=\"/\"]').length")).toBe(0);
+    expect(await page.run("[...document.querySelectorAll('script[src]')].map((script) => new URL(script.src).pathname)")).toEqual(["/assets/shared.js"]);
     expect(await page.text()).toMatch(/Office[\s\S]*Everything available[\s\S]*Door Sensor/);
     expect(await page.text()).not.toContain("€");
     await page.send("Emulation.setEmulatedMedia", { features: [] });
+  });
+
+  it("keeps a shared page up to date by itself, until it is no longer shared", async () => {
+    const { id, items } = world.order([{ choices: [{ sku: "DOOR-S-EU" }] }, { choices: [{ sku: "EYE-T-W" }] }], { vat: true, country: "IT" });
+    await world.next();
+    world.sharedPages.save(id, "both");
+    const link = `${base}/shared/${world.sharedPages.of(id)?.token ?? ""}`;
+    await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: "{ const later = window.setTimeout; window.waits = []; window.setTimeout = (run, ms) => { window.waits.push(ms); return later(run, ms / 100); }; const ask = window.fetch; window.asked = 0; window.fetch = (...all) => { window.asked += 1; return ask(...all); }; }",
+    });
+    await page.open(link);
+    expect(await page.text()).toContain("1 of 2 available");
+    await page.run("document.querySelector('h1').dataset.kept = 'yes'");
+    await page.until("asked >= 2");
+    expect(await page.run("waits.every((ms) => ms === 30_000)")).toBe(true);
+    expect(await page.run("document.querySelector('h1').dataset.kept")).toBe("yes");
+
+    Object.assign(world.store.variant("EYE-T-W"), { status: "Available", restock: undefined });
+    await world.next();
+    await page.until("document.body.innerText.includes('Everything available')");
+    world.orders.purchase(id, new Map(items.map(({ id: item }) => [item, 1])));
+    await page.until("document.body.innerText.includes('Bought on') && !document.body.innerText.includes('available')");
+
+    world.db.exec("ALTER TABLE tax_rates RENAME TO away");
+    const before = await page.run<number>("asked");
+    await page.until(`asked >= ${before + 3}`);
+    expect(await page.text()).toContain("Bought on");
+    world.db.exec("ALTER TABLE away RENAME TO tax_rates");
+
+    world.sharedPages.remove(id);
+    await page.until("document.body.innerText.includes('Page not found')");
+    const last = await page.run<number>("asked");
+    await page.run("new Promise((done) => { document.dispatchEvent(new Event('visibilitychange')); setTimeout(done, 100_000); })");
+    expect(await page.run("asked")).toBe(last);
+    expect(page.problems.splice(0).filter((problem) => !/status of (404|500)/.test(problem))).toEqual([]);
   });
 
   it("asks before deleting, and shows the notice once", async () => {
