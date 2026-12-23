@@ -494,19 +494,22 @@ describe("settings page", () => {
     let { body } = await visitor.get("/settings");
     expect(box("storeAlert")).not.toContain("checked");
     expect(box("quietHours")).not.toContain("checked");
-    const times = { storeAlertHours: "5", quietFrom: "23:00", quietTo: "07:30" };
+    expect(box("dailySummary")).not.toContain("checked");
+    const times = { storeAlertHours: "5", quietFrom: "23:00", quietTo: "07:30", summaryAt: "08:15", summaryAlsoAt: "" };
     const save = async (fields: Record<string, string>) => visitor.follow(await visitor.post("/settings/alerts", { ...times, ...fields }));
-    ({ body } = await save({ storeAlert: "1", quietHours: "1" }));
+    ({ body } = await save({ storeAlert: "1", quietHours: "1", dailySummary: "1", summaryAlsoAt: "19:45" }));
     expect(visibleText(body)).toContain("Saved");
     expect(box("storeAlert")).toContain("checked");
     expect(box("quietHours")).toContain("checked");
+    expect(box("dailySummary")).toContain("checked");
     expect(world.settings.values()).toMatchObject({ storeAlert: true, storeAlertHours: 5, quietHours: true, quietFrom: "23:00", quietTo: "07:30" });
+    expect(world.settings.values()).toMatchObject({ dailySummary: true, summaryAt: "08:15", summaryAlsoAt: "19:45" });
     expect((await save({ storeAlertHours: "0" })).text).toContain("Some fields are not valid");
     expect((await save({ quietTo: "7:30" })).text).toContain("Some fields are not valid");
     expect((await save({ quietTo: "23:00" })).text).toContain("Quiet hours need two different times");
     expect(world.settings.values().storeAlert).toBe(true);
     await save({});
-    expect(world.settings.values()).toMatchObject({ storeAlert: false, storeAlertHours: 5, quietHours: false, quietFrom: "23:00" });
+    expect(world.settings.values()).toMatchObject({ storeAlert: false, storeAlertHours: 5, quietHours: false, quietFrom: "23:00", dailySummary: false, summaryAlsoAt: "" });
   });
 
   it("says until when the messages wait, in red only after a failure", async () => {

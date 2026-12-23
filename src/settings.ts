@@ -13,6 +13,7 @@ export const AUTOMATIC = "automatic";
 export const LANGUAGE_CHOICES = [AUTOMATIC, ...LOCALES] as const;
 
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const optionalTime = z.literal("").or(timeOfDay);
 
 const settingsSchema = z.object({
   language: z.enum(LANGUAGE_CHOICES).catch(AUTOMATIC),
@@ -27,6 +28,9 @@ const settingsSchema = z.object({
   quietHours: z.stringbool().catch(false),
   quietFrom: timeOfDay.catch("22:00"),
   quietTo: timeOfDay.catch("08:00"),
+  dailySummary: z.stringbool().catch(false),
+  summaryAt: timeOfDay.catch("09:00"),
+  summaryAlsoAt: optionalTime.catch(""),
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
@@ -40,6 +44,9 @@ export const settingsInput = z
     quietHours: z.boolean(),
     quietFrom: timeOfDay,
     quietTo: timeOfDay,
+    dailySummary: z.boolean(),
+    summaryAt: timeOfDay,
+    summaryAlsoAt: optionalTime,
   })
   .partial();
 
