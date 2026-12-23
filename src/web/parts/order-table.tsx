@@ -2,7 +2,7 @@ import { formatPercent } from "../../i18n/index.js";
 import { choiceName, lineName, priceBasis, stateLabel } from "../../orders/labels.js";
 import type { Order } from "../../orders/model.js";
 import type { SharedPrices } from "../../orders/share.js";
-import { amountOf, vatOf, type Line, type OrderSummary, type PricedChoice } from "../../orders/summary.js";
+import { amountOf, withVat, type Line, type OrderSummary, type PricedChoice } from "../../orders/summary.js";
 import { unitPrice } from "../../store/catalog.js";
 import { productUrl } from "../../store/regions.js";
 import { Icon } from "../components.js";
@@ -147,7 +147,7 @@ export function OrderTable({ order, summary, view, shared }: TableProps) {
   const { items, columns } = view.copy.ui.order;
   const canEdit = shared === undefined && order.state === "open";
   const taxRate = shared === "gross" ? summary.taxRate : null;
-  const amount = shared === "none" ? null : (net: number) => money(view, taxRate === null ? net : net + vatOf(net, taxRate), summary.currency);
+  const amount = shared === "none" ? null : (net: number) => money(view, withVat(net, taxRate), summary.currency);
   const head = "px-3 py-3 text-sm font-medium text-ink-2";
   return (
     <section class="overflow-hidden rounded-xl border bg-card">

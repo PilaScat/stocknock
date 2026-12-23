@@ -1,7 +1,7 @@
 import { copyFor, formatDay, formatMoney, type Copy, type Locale } from "../i18n/index.js";
 import { choiceName, countedName, lineName, priceBasis, stateLabel, statusLabel } from "../orders/labels.js";
 import type { AlertToggles, Order } from "../orders/model.js";
-import { amountOf, vatOf, type OrderSummary, type PricedChoice } from "../orders/summary.js";
+import { amountOf, withVat, type OrderSummary, type PricedChoice } from "../orders/summary.js";
 import { productUrl } from "../store/regions.js";
 import { isPreorderOpen } from "../store/status.js";
 import type { Changes, ItemChange } from "./changes.js";
@@ -28,7 +28,7 @@ export function alertFor(order: Order, summary: OrderSummary, changes: Changes, 
   if (ready === null && items.length === 0) return null;
   const copy = copyFor(locale);
   const taxRate = order.vat ? summary.taxRate : null;
-  const amount = (net: number) => formatMoney(taxRate === null ? net : net + vatOf(net, taxRate), summary.currency, locale);
+  const amount = (net: number) => formatMoney(withVat(net, taxRate), summary.currency, locale);
   const basis = priceBasis(order.store, taxRate !== null, copy);
   const lines = items.map((change) => changeText(change, order, copy, locale, amount));
   const total = amount(summary.totals.net);
@@ -42,7 +42,7 @@ export function alertFor(order: Order, summary: OrderSummary, changes: Changes, 
 
 export function summaryAlert(order: Order, summary: OrderSummary, locale: Locale): Alert {
   const copy = copyFor(locale);
-  const isGross = order.vat && summary.taxRate !== null;
+  const isGross = summary.totals.gross !== null;
   const total = copy.alerts.total(formatMoney(amountOf(summary, isGross), summary.currency, locale), priceBasis(order.store, isGross, copy));
   const title = summary.ready === true ? readyTitle(order, summary, copy) : progressTitle(order, summary, copy);
   return { title, body: [statusLines(summary, copy, locale), total].filter(Boolean).join("\n") };
