@@ -563,6 +563,27 @@ describe("settings page", () => {
     expect(await new Visitor(world).post("/settings/destinations/device", { name: "Thief", subscription })).toMatchObject({ status: 303, location: "/login" });
   });
 
+  it("says on every page which destinations the alerts do not reach, but not to who is signed out", async () => {
+    const id = await world.destinations.add({ name: "Mail", url: "json://mail.test" });
+    world.destinations.addDevice({ name: "Phone", subscription: JSON.stringify(world.pushService.subscription()) });
+    const order = world.order([one("DOOR-S-EU")]);
+    const pages = ["/", "/orders/new", `/orders/${order.id}`, "/settings", "/nothing"];
+    world.notifier.failing = true;
+    world.outbox.add([id], { title: "t", body: "b" });
+    for (const path of pages) expect((await visitor.get(path)).text, path).not.toContain("not reaching");
+    await world.outbox.deliver();
+    for (const path of pages) {
+      const { text, body } = await visitor.get(path);
+      expect(text, path).toContain("Alerts are not reaching Mail Alert destinations");
+      expect(body, path).toContain('href="/settings#destinations"');
+    }
+    expect((await new Visitor(world).get("/login")).text).not.toContain("Mail");
+    world.notifier.failing = false;
+    world.clock.advance(MINUTE);
+    await world.outbox.deliver();
+    expect((await visitor.get("/")).text).not.toContain("not reaching");
+  });
+
   it("changes the password and signs out the other devices", async () => {
     const other = new Visitor(world);
     await other.post("/login", { password: PASSWORD });

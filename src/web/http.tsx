@@ -69,8 +69,15 @@ function takeFlash(c: Ctx): Flash | null {
   }
 }
 
+function unreachedBy({ destinations, outbox }: Services): string[] {
+  const failing = new Set(outbox.waiting().flatMap(({ destinationId, failure }) => (failure ? [destinationId] : [])));
+  if (failing.size === 0) return [];
+  return destinations.list().flatMap(({ id, name }) => (failing.has(id) ? [name] : []));
+}
+
 export function viewFor(c: Ctx, services: Services): View {
   const locale = services.settings.pageLocale(c.req.header("accept-language"));
+  const signedIn = services.access.isOpen(sessionToken(c));
   return {
     copy: copyFor(locale),
     locale,
@@ -79,7 +86,8 @@ export function viewFor(c: Ctx, services: Services): View {
     nonce: c.get("secureHeadersNonce") ?? "",
     version: services.version,
     newerVersion: services.updates.newer(),
-    signedIn: services.access.isOpen(sessionToken(c)),
+    signedIn,
+    unreached: signedIn ? unreachedBy(services) : [],
     flash: null,
   };
 }

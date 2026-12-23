@@ -11,6 +11,8 @@ const THEME_BOOT =
   "(function(){var t='system';try{t=localStorage.getItem('stocknock-theme')||t}catch(e){}" +
   "document.documentElement.classList.toggle('dark',t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))})()";
 
+const DESTINATIONS = "/settings#destinations";
+
 const THEMES: { choice: "light" | "dark" | "system"; icon: IconName }[] = [
   { choice: "light", icon: "sun" },
   { choice: "dark", icon: "moon" },
@@ -23,6 +25,12 @@ export interface LayoutProps {
   view: View;
   reloadAfterMs?: number;
   children: Child;
+}
+
+function Delivery({ view }: { view: View }) {
+  const { delivery, settings } = view.copy.ui;
+  if (view.unreached.length === 0) return null;
+  return <Notice tone="danger" text={delivery.unreached(view.unreached.join(", "))} link={{ href: DESTINATIONS, label: settings.destinations }} />;
 }
 
 export function Layout({ title, section, view, reloadAfterMs, children }: LayoutProps) {
@@ -90,6 +98,7 @@ export function Layout({ title, section, view, reloadAfterMs, children }: Layout
           </div>
         </header>
         <main id="content" class="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
+          <Delivery view={view} />
           {view.flash ? <Notice text={view.flash.text} tone={view.flash.tone} /> : null}
           {children}
         </main>
