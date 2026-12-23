@@ -2,6 +2,12 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
+## v2026.12.3
+
+- **Alerts that do not arrive are shown on every page**, with the name of the destination, no longer in Settings only.
+- **A device keeps its alerts**: when the browser or its push service drops the subscription, the next page opened on that device makes a new one, and the alerts that were waiting arrive. If the browser no longer allows alerts, the page says so.
+- **A device that lost its alerts can be added again with the same name** at once, before one fails to arrive.
+
 ## v2026.12.2
 
 This version changes the database: going back to v2026.12.1 needs a backup made before the update.
