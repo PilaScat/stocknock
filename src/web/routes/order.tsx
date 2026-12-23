@@ -7,6 +7,7 @@ import { attempt, background, numberParam, page, setFlash, textsOf, type Ctx, ty
 import { OrderFields, readOrderForm } from "../parts/order-fields.js";
 import { OrderTable } from "../parts/order-table.js";
 import { PortPanel } from "../parts/port.js";
+import { PriceChanges } from "../parts/prices.js";
 import { Purchases } from "../parts/purchases.js";
 import { stateLine } from "../parts/state-line.js";
 import { StoreLine, reloadDelay } from "../parts/store-line.js";
@@ -52,7 +53,12 @@ function orderPage(c: Ctx, services: Services, order: Order) {
         </div>
       )}
       {parts.length > 0 ? <Purchases order={order} summary={summary} parts={parts} view={view} /> : null}
-      {isOpen && hasItems ? <Timeline lines={summary.lines} store={order.store} catalog={services.catalog} view={view} /> : null}
+      {isOpen && hasItems ? (
+        <>
+          <Timeline lines={summary.lines} store={order.store} catalog={services.catalog} view={view} />
+          <PriceChanges order={order} summary={summary} catalog={services.catalog} view={view} />
+        </>
+      ) : null}
       <div class="flex flex-wrap items-center gap-2">
         {isOpen && hasItems ? <LinkButton href={`/orders/${order.id}/purchase`} label={ui.order.buy} /> : null}
         {order.state === "purchased" ? <StateButton order={order} action="archive" label={ui.order.archive} /> : null}

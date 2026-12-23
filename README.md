@@ -26,7 +26,7 @@
 - **Bought in one go or in several**: what was bought keeps its prices, the rest stays open with its alerts, and the total of the whole order stays in sight.
 - **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
 - **Message for the client**: items, links and total, ready to send, with a link to the cart already filled.
-- **Availability of the last 30 days**, item by item.
+- **Availability of the last 30 days** and **price changes**, item by item, with the lowest and highest price seen.
 - **Europe, United States, United Kingdom and Canada**, with items added from a search, from pasted links and SKUs or from a file.
 - **Gentle on the store**: few requests, never two checks of the same store within five minutes, and longer waits when the store refuses.
 - **Password and passkeys**, light and dark theme, English and Italian, a [status API](docs/api.md) with an example for Homepage. It installs as an app behind HTTPS.
@@ -36,7 +36,7 @@
 <p align="center">
   <img src="docs/img/orders.png" width="49%" alt="Three open orders, one with everything available">
   <img src="docs/img/order.png" width="49%" alt="An order, with a port for each item">
-  <img src="docs/img/history.png" width="49%" alt="The total of the order and the availability of the last 30 days">
+  <img src="docs/img/history.png" width="49%" alt="The availability of the last 30 days and the price changes of an order">
   <img src="docs/img/share.png" width="49%" alt="The message for the client, with the link to the cart">
 </p>
 
