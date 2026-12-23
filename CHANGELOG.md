@@ -2,6 +2,18 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
+## v2026.12.4
+
+This version changes the database: going back to v2026.12.3 needs a copy of the data folder made before the update.
+
+- **Price changes** of each item, under the availability of the last 30 days: a line, the lowest, the highest and today's price. They are recorded from this update on.
+- **Shared page**, off until its link is created in Share: a read-only page of the order, for whoever has the link, with or without prices. Settings has an optional public address for the links.
+- **Alert options** in Settings, all off:
+  - an alert when a store stays unreadable for the hours chosen, and another when it can be read again;
+  - quiet hours, in which alerts wait and then leave in order;
+  - a summary of each open order, at one or two set times.
+- **Messages waiting** in Settings are red only after a failed attempt.
+
 ## v2026.12.3
 
 - **Alerts that do not arrive are shown on every page**, with the name of the destination, no longer in Settings only.
