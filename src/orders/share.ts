@@ -3,7 +3,7 @@ import { productUrl } from "../store/regions.js";
 import type { CartLink } from "./carts.js";
 import { countedName, lineName, priceBasis, stateLabel } from "./labels.js";
 import type { Order } from "./model.js";
-import { vatOf, type Line, type OrderSummary } from "./summary.js";
+import { withVat, type Line, type OrderSummary } from "./summary.js";
 
 export const SHARED_PRICES = ["none", "net", "gross"] as const;
 export type SharedPrices = (typeof SHARED_PRICES)[number];
@@ -31,7 +31,7 @@ export function defaultSharedPrices(order: Order, summary: OrderSummary): Shared
 export function shareMessage(order: Order, summary: OrderSummary, options: ShareOptions): string {
   const copy = copyFor(options.locale);
   const prices = pricesShown(summary, options.prices);
-  const amount = (net: number) => formatMoney(prices === "gross" ? net + vatOf(net, summary.taxRate ?? 0) : net, summary.currency, options.locale);
+  const amount = (net: number) => formatMoney(withVat(net, prices === "gross" ? summary.taxRate : null), summary.currency, options.locale);
   const lines = summary.lines.map((line) => lineText(line, order, copy, options.locale, prices === "none" ? null : amount));
   const seenAt = Math.min(...summary.lines.map(({ pick }) => pick.entry?.seenAt ?? options.now), options.now);
   const day = formatDate(order.purchase?.at ?? seenAt, options.locale, options.timeZone);
