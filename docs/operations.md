@@ -36,6 +36,21 @@ tailscale serve --bg 8791
 - The proxy must send `X-Forwarded-Proto: https`, as nearly every one does by itself.
 - **A passkey and a device belong to the address they were added from.** After a change of address they are added again. The password always works.
 
+## Shared pages
+
+Share, in an order, creates the link of a read-only page. It works for whoever can reach the app, until it is deleted there or the order is deleted. There are three ways to use it:
+
+| Who opens the links | What is needed |
+|---|---|
+| Whoever reaches the app already, at home or through a VPN | Nothing |
+| Anyone, with only the shared pages public | A reverse proxy that lets through only the paths starting with `/shared/` and `/assets/`, and its address in Settings → Shared pages → Public address, so the links are written with it |
+| Anyone, with the whole app public | A reverse proxy with HTTPS. The password is created first, because the first visitor creates it |
+
+- Every other address under `/shared` answers with the same 404, also to who is signed in. The pages are not indexed and not kept in a cache.
+- The page has no link to the app, no form and no cart. It shows the name of the order, so the name is chosen with that in mind.
+- The code of a page is in its address, so the access log of the proxy has it too.
+- `TRUST_PROXY=1` is for the lock after five wrong passwords, as above: the shared pages do not need it.
+
 ## Updating the image
 
 The bottom of every page says when there is a newer Release on GitHub; the app asks once a day.

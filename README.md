@@ -26,6 +26,7 @@
 - **Bought in one go or in several**: what was bought keeps its prices, the rest stays open with its alerts, and the total of the whole order stays in sight.
 - **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
 - **Message for the client**: items, links and total, ready to send, with a link to the cart already filled.
+- **Shared page**, order by order: whoever has the link sees state, items and, if wanted, prices, without signing in and without changing anything.
 - **Availability of the last 30 days** and **price changes**, item by item, with the lowest and highest price seen.
 - **Europe, United States, United Kingdom and Canada**, with items added from a search, from pasted links and SKUs or from a file.
 - **Gentle on the store**: few requests, never two checks of the same store within five minutes, and longer waits when the store refuses.

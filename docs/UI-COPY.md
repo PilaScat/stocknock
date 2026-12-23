@@ -4,7 +4,7 @@ Rules for the visible texts. They live in `src/i18n/`: `en.ts` and `ui-en.ts` ar
 
 ## Languages
 
-- One setting, in Settings, decides the language of the pages and of the alerts. It starts on Automatic: each browser gets its own language. Alerts have no browser, so they take the one of the browser that created the password or last saved the settings. The message to share has its own choice.
+- One setting, in Settings, decides the language of the pages and of the alerts. It starts on Automatic: each browser gets its own language. Alerts have no browser, so they take the one of the browser that created the password or last saved the settings. The message to share has its own choice. A shared page ignores the setting: it follows the browser of who opens it.
 - The browser writes some texts by itself, in its own language. Those of a file field and of a field that is empty or out of range are replaced by ours, in `form` and `field`: a new kind of constraint needs its own text in `fieldProblem` of `app.js`.
 - A new text is written first in English, then in Italian. A text that is the same in both goes in the `SHARED` list of `tests/copy-style.test.ts`.
 - Money, dates and times come only from the functions in `src/i18n/index.ts`.
@@ -45,6 +45,7 @@ Rules for the visible texts. They live in `src/i18n/`: `en.ts` and `ui-en.ts` ar
 | a message about a change | **alert** | **avviso** | notification, notifica |
 | hours without alerts | **quiet hours** | **ore silenziose** | do not disturb, night mode |
 | the state of an order at a set time | **summary** | **riepilogo** | digest, report, resoconto |
+| the read-only page of an order | **shared page** | **pagina condivisa** | public page, client page, pagina pubblica |
 | where alerts go | **destination** | **destinazione** | channel, canale |
 | the memory extra on the price | **memory surcharge** | **sovrapprezzo memoria** | fee, supplemento |
 | removing for good | **Delete** | **Elimina** | Remove, Cancella |
