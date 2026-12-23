@@ -6,7 +6,7 @@ import { copyFor, LOCALES } from "../src/i18n/index.js";
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 const PERSONS = { en: /\b([Yy]ours?|[Yy]ou|[Ww]e|[Oo]ur|us|I|[Mm]y)\b/, it: /\b(tu|tuo|tua|tuoi|tue|noi|nostro|nostra|hai|puoi|devi)\b/i };
-const SHARED = new Set(["stores.ca", "ui.access.password", "ui.form.store", "ui.settings.passkeys"]);
+const SHARED = new Set(["stores.ca", "ui.access.password", "ui.form.store", "ui.settings.passkeys", "ui.shared.link"]);
 
 function textsIn(node: unknown, path = ""): [string, string][] {
   if (typeof node === "string") return [[path, node]];

@@ -286,6 +286,26 @@ describe("orders", () => {
     await page.until("document.querySelector('[data-copy=message]').innerText.trim() === 'Copied'");
   });
 
+  it("shares a page that follows the theme and the language of who opens it, without a script of the app", async () => {
+    const { id } = world.order([{ choices: [{ sku: "DOOR-S-EU" }] }], { vat: true, country: "IT" });
+    await page.open(`${base}/orders/${id}/share`);
+    await page.until("document.getElementById('message') !== null");
+    await page.click("#shared-page-form input[value=none]");
+    expect(world.store.carts).toHaveLength(1);
+    await page.submit("document.getElementById('shared-page-form').requestSubmit()");
+    const link = await page.run<string>("document.getElementById('shared-link').value");
+    expect(link).toBe(`${base}/shared/${world.sharedPages.of(id)?.token ?? ""}`);
+    await page.click("[data-copy=shared-link]");
+    await page.until("document.querySelector('[data-copy=shared-link]').innerText.trim() === 'Copied'");
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    await page.open(link);
+    expect(await page.run("document.documentElement.classList.contains('dark')")).toBe(true);
+    expect(await page.run("document.querySelectorAll('script[src], form, button, a[href^=\"/\"]').length")).toBe(0);
+    expect(await page.text()).toMatch(/Office[\s\S]*Everything available[\s\S]*Door Sensor/);
+    expect(await page.text()).not.toContain("€");
+    await page.send("Emulation.setEmulatedMedia", { features: [] });
+  });
+
   it("asks before deleting, and shows the notice once", async () => {
     const { id } = world.order([{ choices: [{ sku: "DOOR-S-EU" }] }]);
     await page.open(`${base}/orders/${id}`);

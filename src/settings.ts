@@ -15,6 +15,13 @@ export const LANGUAGE_CHOICES = [AUTOMATIC, ...LOCALES] as const;
 const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const optionalTime = z.literal("").or(timeOfDay);
 
+const SITE = /^https?:\/\/[^\s/?#@\\]+$/i;
+const siteAddress = z
+  .string()
+  .trim()
+  .transform((text) => text.replace(/\/+$/, ""))
+  .refine((text) => text === "" || (SITE.test(text) && URL.canParse(text)));
+
 const settingsSchema = z.object({
   language: z.enum(LANGUAGE_CHOICES).catch(AUTOMATIC),
   intervalMinutes: z.coerce
@@ -31,6 +38,7 @@ const settingsSchema = z.object({
   dailySummary: z.stringbool().catch(false),
   summaryAt: timeOfDay.catch("09:00"),
   summaryAlsoAt: optionalTime.catch(""),
+  publicAddress: siteAddress.catch(""),
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
@@ -47,8 +55,13 @@ export const settingsInput = z
     dailySummary: z.boolean(),
     summaryAt: timeOfDay,
     summaryAlsoAt: optionalTime,
+    publicAddress: siteAddress,
   })
   .partial();
+
+export function isSiteAddress(text: string): boolean {
+  return siteAddress.safeParse(text).success;
+}
 
 export class Settings {
   readonly #db: Database;
