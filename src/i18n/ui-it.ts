@@ -145,6 +145,17 @@ export const uiIt: typeof uiEn = {
     state: "Stato",
     span: (state, from, to) => `${state}, ${from} – ${to}`,
   },
+  prices: {
+    title: "Variazioni di prezzo",
+    since: (date) => `Registrate dal ${date}`,
+    none: "Nessun prezzo è cambiato",
+    lowest: "Minimo",
+    highest: "Massimo",
+    today: "Oggi",
+    date: "Data",
+    before: "Prima",
+    after: "Dopo",
+  },
   item: {
     title: "Modifica articolo",
     quantity: "Quantità",

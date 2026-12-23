@@ -143,6 +143,17 @@ export const uiEn = {
     state: "State",
     span: (state: string, from: string, to: string) => `${state}, ${from} to ${to}`,
   },
+  prices: {
+    title: "Price changes",
+    since: (date: string) => `Recorded since ${date}`,
+    none: "No price has changed",
+    lowest: "Lowest",
+    highest: "Highest",
+    today: "Today",
+    date: "Date",
+    before: "Before",
+    after: "After",
+  },
   item: {
     title: "Change item",
     quantity: "Quantity",

@@ -94,3 +94,13 @@ export const LAST_DAYS: { daysAgo: number; sku: string; status: "Available" | "S
   { daysAgo: 2.3, sku: "RS-24P-EU", status: "SoldOut" },
   { daysAgo: 1.2, sku: "CAP-B", status: "Available" },
 ];
+
+export const PRICE_CHANGES: { daysAgo: number; sku: string; price: number }[] = [
+  { daysAgo: 30, sku: "PC-3-10", price: 3_500 },
+  { daysAgo: 20, sku: "RG-10G-EU", price: 50_900 },
+  { daysAgo: 16, sku: "TC-4K-W", price: 16_900 },
+  { daysAgo: 12.4, sku: "PC-3-10", price: 4_200 },
+  { daysAgo: 11, sku: "RG-10G-EU", price: 49_900 },
+  { daysAgo: 5, sku: "PC-3-10", price: 3_900 },
+  { daysAgo: 3, sku: "RG-10G-EU", price: 51_900 },
+];

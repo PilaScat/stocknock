@@ -26,7 +26,7 @@
 - **Acquistato in una volta o in più volte**: quello che è stato acquistato tiene i suoi prezzi, il resto rimane aperto con i suoi avvisi, e il totale dell'ordine intero resta in vista.
 - **Totali** con il sovrapprezzo memoria e con o senza IVA, all'aliquota del Paese scelto.
 - **Messaggio per il cliente**: articoli, link e totale, pronto da inviare, con un link al carrello già pieno.
-- **Disponibilità degli ultimi 30 giorni**, articolo per articolo.
+- **Disponibilità degli ultimi 30 giorni** e **variazioni di prezzo**, articolo per articolo, col prezzo più basso e il più alto visti.
 - **Europa, Stati Uniti, Regno Unito e Canada**, con gli articoli aggiunti da una ricerca, da link e SKU incollati o da un file.
 - **Leggera sullo store**: poche richieste, mai due controlli dello stesso store entro cinque minuti, e attese più lunghe quando lo store rifiuta.
 - **Password e passkey**, tema chiaro e scuro, italiano e inglese, una [API di stato](docs/api.md) con un esempio per Homepage. Dietro HTTPS si installa come app.
@@ -36,7 +36,7 @@
 <p align="center">
   <img src="docs/img/orders.png" width="49%" alt="Tre ordini aperti, uno con tutto disponibile">
   <img src="docs/img/order.png" width="49%" alt="Un ordine, con una porta per ogni articolo">
-  <img src="docs/img/history.png" width="49%" alt="Il totale dell'ordine e la disponibilità degli ultimi 30 giorni">
+  <img src="docs/img/history.png" width="49%" alt="La disponibilità degli ultimi 30 giorni e le variazioni di prezzo di un ordine">
   <img src="docs/img/share.png" width="49%" alt="Il messaggio per il cliente, con il link al carrello">
 </p>
 

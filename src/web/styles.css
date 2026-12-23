@@ -191,6 +191,12 @@
   stroke: var(--hairline);
 }
 
+.price-step {
+  stroke: var(--ink-2);
+  stroke-width: 2;
+  stroke-linecap: square;
+}
+
 [data-busy="true"] {
   opacity: 0.6;
   pointer-events: none;

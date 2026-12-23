@@ -9,7 +9,7 @@ import { loadAssets } from "../../src/web/assets.js";
 import { Browser, type Page } from "../support/browser.js";
 import { Visitor } from "../support/visitor.js";
 import { createWorld, type World } from "../support/world.js";
-import { drawingAt, INVENTED_ORDERS, INVENTED_PRODUCTS, LAST_DAYS, SOLD_OUT_AT_FIRST } from "./invented-store.js";
+import { drawingAt, INVENTED_ORDERS, INVENTED_PRODUCTS, LAST_DAYS, PRICE_CHANGES, SOLD_OUT_AT_FIRST } from "./invented-store.js";
 
 const FOLDER = fileURLToPath(new URL("../../docs/img/", import.meta.url));
 const NOW = Date.parse("2026-12-22T13:27:00Z");
@@ -27,9 +27,13 @@ async function threeOrdersAndTheirMonth(): Promise<World> {
   clock.time = NOW - 40 * DAY;
   for (const { name, vat, items } of INVENTED_ORDERS) orders.create({ name, store: "eu", vat, country: "IT" }, items);
   await invented.next();
-  for (const { daysAgo, sku, status, restock } of LAST_DAYS) {
+  const changes = [
+    ...LAST_DAYS.map(({ daysAgo, sku, ...values }) => ({ daysAgo, sku, values })),
+    ...PRICE_CHANGES.map(({ daysAgo, sku, price }) => ({ daysAgo, sku, values: { price, withSurcharges: price } })),
+  ].sort((a, b) => b.daysAgo - a.daysAgo);
+  for (const { daysAgo, sku, values } of changes) {
     clock.time = NOW - daysAgo * DAY;
-    Object.assign(store.variant(sku), { status, restock });
+    Object.assign(store.variant(sku), { restock: undefined, ...values });
     await invented.next();
   }
   clock.time = NOW;

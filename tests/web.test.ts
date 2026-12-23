@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { LOCK_ATTEMPTS } from "../src/access/lockout.js";
-import { MINUTE } from "../src/clock.js";
+import { DAY, MINUTE } from "../src/clock.js";
 import { loadAssets } from "../src/web/assets.js";
 import { sentence } from "../src/web/view.js";
 import { FakeAuthenticator } from "./support/authenticator.js";
@@ -242,6 +242,35 @@ describe("order pages", () => {
     expect(text).toContain("Availability, last 30 days");
     expect(body.match(/class="span-available"/g)?.length).toBeGreaterThan(1);
     expect(body).toMatch(/data-tip="Not available, 16:14, 17 Dec to now"/);
+  });
+
+  it("show how the price of what counts has moved, or that none has", async () => {
+    const { id } = world.order([one("DOOR-S-EU"), { choices: [{ sku: "EYE-T-W" }, { sku: "EYE-T-B" }] }, one("GATE-ONE-EU")], ITALY);
+    world.clock.advance(DAY);
+    const still = await visitor.get(`/orders/${id}`);
+    expect(still.text).toContain("Price changes Recorded since 22 Dec 2026 No price has changed");
+    expect(still.body).not.toContain("price-step");
+    const set = async (sku: string, price: number) => {
+      Object.assign(world.store.variant(sku), { price, withSurcharges: price });
+      world.clock.advance(DAY);
+      await world.sync.round("eu", [], "timer");
+    };
+    await set("DOOR-S-EU", 3_000);
+    await set("DOOR-S-EU", 4_200);
+    await set("DOOR-S-EU", 3_900);
+    await set("EYE-T-W", 9_900);
+    world.clock.advance(DAY);
+    const { body, text } = await visitor.get(`/orders/${id}`);
+    const part = text.slice(text.indexOf("Price changes"));
+    expect(part).toContain("Lowest Highest Today 1 Door Sensor Lowest €30.00 Highest €42.00 Today €39.00 22 Dec 2026 now Prices VAT excluded");
+    expect(part).toMatch(/Item Date Before After Door Sensor 24 Dec 2026 €35\.00 €30\.00 Door Sensor 25 Dec 2026 €30\.00 €42\.00 Door Sensor 26 Dec 2026 €42\.00 €39\.00/);
+    expect(part).not.toContain("Eye Turret");
+    expect(body.match(/class="price-step"/g)).toHaveLength(7);
+    expect(body).toMatch(/data-tip="€42\.00, 25 Dec 2026 to 26 Dec 2026"/);
+    await set("EYE-T-B", 18_900);
+    expect((await visitor.get(`/orders/${id}`)).text).toContain("2 Eye Turret, Black Lowest €179.00 Highest €189.00 Today €189.00");
+    world.orders.purchase(id);
+    expect((await visitor.get(`/orders/${id}`)).text).not.toContain("Price changes");
   });
 
   it("say when the VAT rate was not read, and hide VAT where there is none", async () => {
