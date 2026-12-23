@@ -2,6 +2,14 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
+## v2026.12.5
+
+This version changes the database: going back to v2026.12.4 needs a copy of the data folder made before the update.
+
+- **The shared page has a new layout**: state and totals first, then the items under their state, with what is missing on top. What was already bought is listed item by item, without the availability of today.
+- **The shared page updates by itself** while it is open.
+- **Prices with and without VAT together** on the shared page, with the VAT between the two totals. It is the first choice for a new link of an order with VAT; existing links keep theirs.
+
 ## v2026.12.4
 
 This version changes the database: going back to v2026.12.3 needs a copy of the data folder made before the update.
