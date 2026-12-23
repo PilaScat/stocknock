@@ -42,6 +42,7 @@ describe("store that cannot be read", () => {
     ]);
     await live(6 * HOUR);
     expect(sent()).toEqual([NOT_READABLE]);
+    expect(world.store.requests.slice(0, 4).map(({ at }) => Math.round((at - start) / MINUTE))).toEqual([0, 30, 90, 210]);
     world.store.refuse = null;
     await live(7 * HOUR);
     expect(sent()).toEqual([NOT_READABLE, READABLE]);
@@ -115,6 +116,24 @@ describe("store that cannot be read", () => {
     await live(2 * DAY);
     expect(sent()).toEqual(["Office: no longer complete"]);
     expect(world.schedule.state("eu").failingSince).toBeNull();
+  });
+
+  it("waits for an order with a destination, and says that it is back only after saying that it was lost", async () => {
+    world.orders.setDestinations(1, []);
+    world.store.offline = true;
+    await live(4 * HOUR);
+    expect(world.schedule.state("eu").toldAt).toBeNull();
+    world.store.offline = false;
+    await live(HOUR);
+    world.store.offline = true;
+    await live(4 * HOUR);
+    expect(sent()).toEqual([]);
+    world.orders.setDestinations(1, world.destinations.list().map(({ id }) => id));
+    await live(5 * MINUTE);
+    expect(sent()).toEqual([NOT_READABLE]);
+    world.store.offline = false;
+    await live(HOUR);
+    expect(sent()).toEqual([NOT_READABLE, READABLE]);
   });
 
   it("starts from zero for an order closed and opened again days later", async () => {
