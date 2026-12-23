@@ -180,4 +180,14 @@ export const MIGRATIONS: readonly string[] = [
     prices TEXT NOT NULL CHECK (prices IN ('none', 'net', 'gross'))
   ) STRICT;
   `,
+  `
+  CREATE TABLE new_shared_pages (
+    order_id INTEGER PRIMARY KEY REFERENCES orders (id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    prices TEXT NOT NULL CHECK (prices IN ('none', 'net', 'gross', 'both'))
+  ) STRICT;
+  INSERT INTO new_shared_pages (order_id, token, prices) SELECT order_id, token, prices FROM shared_pages;
+  DROP TABLE shared_pages;
+  ALTER TABLE new_shared_pages RENAME TO shared_pages;
+  `,
 ];
