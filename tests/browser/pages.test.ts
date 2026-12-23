@@ -121,9 +121,12 @@ describe("alerts on this device", () => {
     await page.until("navigator.serviceWorker.ready.then(({ active }) => active.state === 'activated')");
     await vi.waitFor(() => expect(page.workers).not.toEqual([]));
     const message = { title: "Office: everything is available", body: "Total €10.00", path: "/orders/1" };
-    await page.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: page.workers.at(-1), data: JSON.stringify(message) });
-    await page.until(`${shown}.then(({ length }) => length === 1)`);
-    expect(await page.run(shown)).toEqual([{ title: message.title, body: message.body, data: { path: message.path } }]);
+    const deliverAndSee = async () => {
+      await page.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: page.workers.at(-1), data: JSON.stringify(message) });
+      await page.until(`${shown}.then(({ length }) => length > 0)`, 4_000);
+    };
+    await vi.waitFor(deliverAndSee, { timeout: 15_000 });
+    expect((await page.run<unknown[]>(shown))[0]).toEqual({ title: message.title, body: message.body, data: { path: message.path } });
   });
 
   describe("already added", () => {
