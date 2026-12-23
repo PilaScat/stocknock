@@ -1,4 +1,5 @@
 const THEME_KEY = "stocknock-theme";
+const DEVICE_KEY = "stocknock-device";
 const SEARCH_WAIT_MS = 250;
 const COPIED_MS = 2_000;
 const TIP_GAP = 12;
@@ -268,17 +269,60 @@ async function subscribe(applicationServerKey) {
   }
 }
 
+const canReceiveAlerts = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+async function currentSubscription() {
+  const registration = await navigator.serviceWorker.getRegistration();
+  return registration?.pushManager.getSubscription();
+}
+
+async function renewDevice(endpoint, key) {
+  if (Notification.permission !== "granted") return false;
+  try {
+    const current = await currentSubscription();
+    if (current?.endpoint === endpoint) await current.unsubscribe();
+    const subscription = await subscribe(key);
+    await postJson("/settings/destinations/device/renew", { endpoint, subscription });
+    localStorage.setItem(DEVICE_KEY, subscription.endpoint);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function repairDevice(endpoint, { state, key }) {
+  const isRenewed = await renewDevice(endpoint, key);
+  if (isRenewed && state === "gone") await fetchPart(location.href, "[data-delivery]");
+  if (!isRenewed && state === "listening") document.querySelector("[data-device-lost]").hidden = false;
+}
+
+async function keepDevice() {
+  const current = (await currentSubscription())?.endpoint;
+  const endpoints = [current, localStorage.getItem(DEVICE_KEY)].filter(Boolean);
+  for (const endpoint of endpoints) {
+    const answer = await postJson("/settings/destinations/device/state", { endpoint });
+    if (answer.state === "listening" && endpoint === current) return localStorage.setItem(DEVICE_KEY, endpoint);
+    if (answer.state !== "unknown") return repairDevice(endpoint, answer);
+  }
+  localStorage.removeItem(DEVICE_KEY);
+}
+
+function bindKeepDevice() {
+  if (!canReceiveAlerts || !document.querySelector("[data-delivery]")) return;
+  navigator.locks.request(DEVICE_KEY, keepDevice).catch(() => undefined);
+}
+
 function bindDevice() {
   const form = document.querySelector("[data-device-form]");
   if (!form) return;
-  const isSupported = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  form.hidden = !isSupported;
-  document.querySelector("[data-device-blocked]").hidden = isSupported;
+  form.hidden = !canReceiveAlerts;
+  document.querySelector("[data-device-blocked]").hidden = canReceiveAlerts;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     void tryAction(form, async () => {
       if ((await Notification.requestPermission()) !== "granted") return showProblem(form, form.dataset.denied);
       form.elements.subscription.value = JSON.stringify(await subscribe(form.dataset.key));
+      form.elements.previous.value = localStorage.getItem(DEVICE_KEY) ?? "";
       form.submit();
     });
   });
@@ -331,5 +375,6 @@ bindShare();
 bindCopy();
 bindPasskeys();
 bindDevice();
+bindKeepDevice();
 bindTips();
 bindReload();

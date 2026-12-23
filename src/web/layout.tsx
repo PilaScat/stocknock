@@ -29,8 +29,15 @@ export interface LayoutProps {
 
 function Delivery({ view }: { view: View }) {
   const { delivery, settings } = view.copy.ui;
-  if (view.unreached.length === 0) return null;
-  return <Notice tone="danger" text={delivery.unreached(view.unreached.join(", "))} link={{ href: DESTINATIONS, label: settings.destinations }} />;
+  const link = { href: DESTINATIONS, label: settings.destinations };
+  return (
+    <div data-delivery class="contents">
+      {view.unreached.length > 0 ? <Notice tone="danger" text={delivery.unreached(view.unreached.join(", "))} link={link} /> : null}
+      <div data-device-lost hidden>
+        <Notice tone="danger" text={delivery.lost} link={link} />
+      </div>
+    </div>
+  );
 }
 
 export function Layout({ title, section, view, reloadAfterMs, children }: LayoutProps) {
@@ -98,7 +105,7 @@ export function Layout({ title, section, view, reloadAfterMs, children }: Layout
           </div>
         </header>
         <main id="content" class="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
-          <Delivery view={view} />
+          {view.signedIn ? <Delivery view={view} /> : null}
           {view.flash ? <Notice text={view.flash.text} tone={view.flash.tone} /> : null}
           {children}
         </main>

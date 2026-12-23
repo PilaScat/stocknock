@@ -563,6 +563,27 @@ describe("settings page", () => {
     expect(await new Visitor(world).post("/settings/destinations/device", { name: "Thief", subscription })).toMatchObject({ status: 303, location: "/login" });
   });
 
+  it("tells a browser whether its alerts arrive, and takes its new subscription with what was waiting", async () => {
+    const [before, after] = ["old-token", "new-token"].map((token) => world.pushService.subscription(token));
+    const state = async (body: unknown) => JSON.parse((await visitor.postJson("/settings/destinations/device/state", body)).body) as { state: string; key: string };
+    const id = world.destinations.addDevice({ name: "Phone", subscription: JSON.stringify(before) });
+    expect(await state({ endpoint: before?.endpoint })).toEqual({ state: "listening", key: world.push.publicKey() });
+    expect(await state({ endpoint: after?.endpoint })).toMatchObject({ state: "unknown" });
+    world.pushService.gone.add("old-token");
+    world.outbox.add([id], { title: "waiting", body: "b" });
+    await world.outbox.deliver();
+    expect(await state({ endpoint: before?.endpoint })).toMatchObject({ state: "gone" });
+    const renew = "/settings/destinations/device/renew";
+    const renewal = { endpoint: before?.endpoint, subscription: after };
+    expect(await new Visitor(world).postJson(renew, renewal)).toMatchObject({ status: 303, location: "/login" });
+    for (const wrong of [null, {}, { ...renewal, subscription: {} }, { ...renewal, endpoint: "nobody" }]) expect(await visitor.postJson(renew, wrong)).toMatchObject({ status: 400 });
+    expect(await visitor.postJson(renew, renewal)).toMatchObject({ status: 200 });
+    await settled();
+    expect(world.pushService.received.map(({ token, message }) => [token, message.title])).toEqual([["new-token", "waiting"]]);
+    expect(world.lines.join("")).toContain('"msg":"device renewed"');
+    expect(world.lines.join("")).not.toMatch(/old-token|new-token/);
+  });
+
   it("says on every page which destinations the alerts do not reach, but not to who is signed out", async () => {
     const id = await world.destinations.add({ name: "Mail", url: "json://mail.test" });
     world.destinations.addDevice({ name: "Phone", subscription: JSON.stringify(world.pushService.subscription()) });

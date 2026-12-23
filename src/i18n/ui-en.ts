@@ -9,6 +9,7 @@ export const uiEn = {
   },
   delivery: {
     unreached: (names: string) => `Alerts are not reaching ${names}`,
+    lost: "This device no longer receives alerts, it can be added again with the same name",
   },
   actions: {
     save: "Save",

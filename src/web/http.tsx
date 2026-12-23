@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { html } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { SecureHeadersVariables } from "hono/secure-headers";
-import { ZodError } from "zod";
+import { ZodError, type ZodType } from "zod";
 import { AccessError, SESSION_MS } from "../access/access.js";
 import { SECOND } from "../clock.js";
 import { copyFor, type Copy } from "../i18n/index.js";
@@ -131,6 +131,16 @@ export async function attempt(c: Ctx, back: string, run: () => Promise<string | 
     if (text === null) throw error;
     setFlash(c, text, "danger");
     return c.redirect(back, 303);
+  }
+}
+
+export async function answerJson<Input>(c: Ctx, schema: ZodType<Input>, run: (input: Input) => Record<string, unknown>): Promise<Response> {
+  try {
+    return c.json(run(schema.parse(await c.req.json().catch(() => null))));
+  } catch (error) {
+    const text = problemText(error, c.get("view").copy);
+    if (text === null) throw error;
+    return c.json({ error: text }, 400);
   }
 }
 
