@@ -18,6 +18,7 @@ interface Tally {
   fresh: number;
   unchanged: number;
   unread: PagePath[];
+  needed: Set<PagePath>;
   gone: Set<PagePath>;
   error: string | null;
 }
@@ -48,18 +49,26 @@ export class StoreSync {
   async round(store: StoreId, tracked: readonly string[], reason: RoundReason): Promise<RoundReport> {
     const claim = this.#schedule.claim(store, reason);
     if (!claim.granted) return { outcome: "waiting", at: claim.at };
-    const tally: Tally = { fresh: 0, unchanged: 0, unread: [], gone: new Set(), error: null };
+    const tally: Tally = { fresh: 0, unchanged: 0, unread: [], needed: new Set(), gone: new Set(), error: null };
     try {
       const isFull = await this.#readCategories(store, tracked, tally);
       await this.#readLostProducts(store, tracked, tally, isFull);
     } catch (error) {
+      this.#schedule.roundFailed(store);
       if (!(error instanceof StoreError)) throw error;
       return this.#stopped(store, error);
     }
+    this.#noteOutcome(store, tally);
     const { fresh, unchanged, unread, error } = tally;
     this.#schedule.succeeded(store, { unread: error, pages: fresh + unchanged });
     this.#log.info("round read", { store, reason, fresh, unchanged, unread });
     return unread.length === 0 ? { outcome: "read", fresh, unchanged } : { outcome: "partial", fresh, unchanged, unread };
+  }
+
+  #noteOutcome(store: StoreId, { fresh, unchanged, unread, needed, gone }: Tally): void {
+    const isMissingItems = unread.some((path) => isProductPath(path) || needed.has(path));
+    if (fresh + unchanged + gone.size > 0 && !isMissingItems) this.#schedule.roundRead(store);
+    else if (unread.length > 0) this.#schedule.roundFailed(store);
   }
 
   #stopped(store: StoreId, error: StoreError): RoundReport {
@@ -77,7 +86,8 @@ export class StoreSync {
     const { catalogReadAt } = this.#schedule.state(store);
     const isFull = catalogReadAt === null || now - catalogReadAt >= DAY;
     const due = isFull ? CATEGORY_PATHS : this.#catalog.notReadSince(store, CATEGORY_PATHS, catalogReadAt);
-    for (const path of new Set([...due, ...this.#catalog.pagesFor(store, tracked)])) await this.#readPage(store, path, tally);
+    tally.needed = new Set(this.#catalog.pagesFor(store, tracked));
+    for (const path of new Set([...due, ...tally.needed])) await this.#readPage(store, path, tally);
     if (!isFull || tally.fresh + tally.unchanged === 0) return false;
     this.#schedule.catalogRead(store, now);
     if (tally.unread.length === 0) this.#markRemoved(store, tracked);
