@@ -8,13 +8,18 @@ export interface CatalogItem extends Omit<CatalogEntry, "soldOutAt"> {
   seenAt: number;
 }
 
-export function unitPrice({ price, surcharge }: CatalogItem): number | null {
+export function unitPrice({ price, surcharge }: Pick<CatalogEntry, "price" | "surcharge">): number | null {
   return price === null ? null : price + surcharge;
 }
 
 export interface HistoryPoint {
   at: number;
   status: string;
+}
+
+export interface PricePoint {
+  at: number;
+  price: number;
 }
 
 interface CatalogRow {
@@ -105,6 +110,13 @@ export class Catalog {
       .prepare("SELECT at, status FROM availability_history WHERE store = ? AND sku = ? ORDER BY at")
       .all(store, sku)
       .map((row) => ({ at: Number(row.at), status: String(row.status) }));
+  }
+
+  priceHistory(store: StoreId, sku: string): PricePoint[] {
+    return this.#db
+      .prepare("SELECT at, price FROM price_history WHERE store = ? AND sku = ? ORDER BY at")
+      .all(store, sku)
+      .map((row) => ({ at: Number(row.at), price: Number(row.price) }));
   }
 
   etag(store: StoreId, path: PagePath): string | null {
@@ -215,6 +227,7 @@ export class Catalog {
       );
     const since = entry.status === "SoldOut" && entry.soldOutAt !== null ? Math.min(entry.soldOutAt, at) : at;
     this.#remember(store, entry.sku, entry.status, since);
+    this.#rememberPrice(store, entry.sku, unitPrice(entry), at);
   }
 
   #remember(store: StoreId, sku: string, status: string, since: number): void {
@@ -224,5 +237,12 @@ export class Catalog {
     if (last?.status === status) return;
     const at = last === undefined ? since : Math.max(since, Number(last.at) + 1);
     this.#db.prepare("INSERT INTO availability_history (store, sku, at, status) VALUES (?, ?, ?, ?)").run(store, sku, at, status);
+  }
+
+  #rememberPrice(store: StoreId, sku: string, price: number | null, seenAt: number): void {
+    const last = this.priceHistory(store, sku).at(-1);
+    if (price === null || last?.price === price) return;
+    const at = last === undefined ? seenAt : Math.max(seenAt, last.at + 1);
+    this.#db.prepare("INSERT INTO price_history (store, sku, at, price) VALUES (?, ?, ?, ?)").run(store, sku, at, price);
   }
 }
