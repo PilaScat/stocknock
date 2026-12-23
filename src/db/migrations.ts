@@ -163,4 +163,14 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE store_state ADD COLUMN failed_rounds INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE store_state ADD COLUMN told_at INTEGER;
   `,
+  `
+  CREATE TABLE price_history (
+    store TEXT NOT NULL,
+    sku TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    price INTEGER NOT NULL,
+    PRIMARY KEY (store, sku, at)
+  ) STRICT;
+  INSERT INTO price_history (store, sku, at, price) SELECT store, sku, unixepoch() * 1000, price + surcharge FROM catalog WHERE price IS NOT NULL;
+  `,
 ];

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { systemClock } from "../src/clock.js";
+import { DAY, MINUTE, systemClock } from "../src/clock.js";
 import { openDatabase, schemaVersion, transaction } from "../src/db/database.js";
 import { MIGRATIONS } from "../src/db/migrations.js";
 import { createLogger } from "../src/log.js";
@@ -138,6 +138,60 @@ describe("tax rates", () => {
     expect(await world.tax.refresh("eu", "IT")).toBeNull();
     world.db.exec("DROP TABLE store_state");
     await expect(world.tax.refresh("uk", "GB")).rejects.toThrow("no such table");
+  });
+});
+
+describe("price history", () => {
+  const recorded = (world: World, sku: string) => world.catalog.priceHistory("eu", sku).map(({ price }) => price);
+  const read = async (world: World) => {
+    world.clock.advance(DAY);
+    await world.sync.round("eu", [], "timer");
+  };
+
+  it("keeps the unit price with the surcharge, only when it changes", async () => {
+    const world = createWorld();
+    await world.sync.round("eu", [], "timer");
+    const [first] = world.catalog.priceHistory("eu", "GATE-ONE-EU");
+    expect(first?.price).toBe(49_400);
+    await read(world);
+    Object.assign(world.store.variant("GATE-ONE-EU"), { status: "SoldOut" });
+    await read(world);
+    expect(recorded(world, "GATE-ONE-EU")).toEqual([49_400]);
+    Object.assign(world.store.variant("GATE-ONE-EU"), { withSurcharges: 47_000 });
+    await read(world);
+    Object.assign(world.store.variant("GATE-ONE-EU"), { price: 47_000 });
+    await read(world);
+    Object.assign(world.store.variant("GATE-ONE-EU"), { price: 44_900, withSurcharges: 49_400 });
+    await read(world);
+    expect(recorded(world, "GATE-ONE-EU")).toEqual([49_400, 47_000, 49_400]);
+  });
+
+  it("does not record a page without a price", async () => {
+    const world = createWorld();
+    Object.assign(world.store.variant("DOOR-S-EU"), { price: 0 });
+    await world.sync.round("eu", [], "timer");
+    expect(recorded(world, "DOOR-S-EU")).toEqual([]);
+    Object.assign(world.store.variant("DOOR-S-EU"), { price: 3_500 });
+    await read(world);
+    Object.assign(world.store.variant("DOOR-S-EU"), { price: 0 });
+    await read(world);
+    Object.assign(world.store.variant("DOOR-S-EU"), { price: 3_500 });
+    await read(world);
+    expect(recorded(world, "DOOR-S-EU")).toEqual([3_500]);
+  });
+
+  it("starts from the prices already in the database, where there is one", () => {
+    const old = openDatabase(":memory:", MIGRATIONS.slice(0, 5));
+    const insert = old.prepare(
+      "INSERT INTO catalog (store, sku, display_sku, product_slug, variant_slug, title, currency, price, surcharge, status, seen_at, search_text) VALUES ('eu', ?, '', '', '', '', 'EUR', ?, ?, 'Available', 0, '')",
+    );
+    insert.run("GATE-ONE-EU", 40_000, 4_500);
+    insert.run("NO-PRICE", null, 0);
+    old.exec(MIGRATIONS[5] ?? "");
+    const rows = old.prepare("SELECT sku, at, price FROM price_history").all();
+    expect(rows).toHaveLength(1);
+    expect({ ...rows[0] }).toEqual({ sku: "GATE-ONE-EU", price: 44_500, at: expect.any(Number) as number });
+    expect(Math.abs(Number(rows[0]?.at) - Date.now())).toBeLessThan(MINUTE);
   });
 });
 
