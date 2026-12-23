@@ -9,6 +9,9 @@ export const uiIt: typeof uiEn = {
     disclaimer: "Non affiliato a Ubiquiti Inc.",
     signOut: "Esci",
   },
+  delivery: {
+    unreached: (names) => `Gli avvisi non arrivano a ${names}`,
+  },
   actions: {
     save: "Salva",
     add: "Aggiungi",

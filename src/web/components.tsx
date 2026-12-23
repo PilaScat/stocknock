@@ -92,11 +92,18 @@ export function Panel({ title, children, class: extra }: { title?: string; child
   );
 }
 
-export function Notice({ text, tone = "info" }: { text: string; tone?: "info" | "danger" }) {
+export function Notice({ text, tone = "info", link }: { text: string; tone?: "info" | "danger"; link?: { href: string; label: string } }) {
   return (
     <p role={tone === "danger" ? "alert" : "status"} class={cx("flex items-start gap-3 rounded-lg border bg-raised px-4 py-3 text-sm", tone === "danger" ? "border-danger text-danger" : "text-ink")}>
       <Icon name={tone === "danger" ? "circleAlert" : "info"} class="mt-0.5" />
-      <span class="min-w-0 break-words">{text}</span>
+      <span class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-6 gap-y-1">
+        <span class="min-w-0 break-words">{text}</span>
+        {link ? (
+          <a href={link.href} class={linkClass}>
+            {link.label}
+          </a>
+        ) : null}
+      </span>
     </p>
   );
 }

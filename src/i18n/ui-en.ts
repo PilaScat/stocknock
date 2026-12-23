@@ -7,6 +7,9 @@ export const uiEn = {
     disclaimer: "Not affiliated with Ubiquiti Inc.",
     signOut: "Sign out",
   },
+  delivery: {
+    unreached: (names: string) => `Alerts are not reaching ${names}`,
+  },
   actions: {
     save: "Save",
     add: "Add",

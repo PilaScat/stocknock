@@ -16,6 +16,7 @@ export interface View {
   version: string;
   newerVersion: string | null;
   signedIn: boolean;
+  unreached: string[];
   flash: Flash | null;
 }
 
