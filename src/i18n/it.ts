@@ -40,6 +40,12 @@ export const it: Copy = {
     total: (total, basis) => `Totale ${total}, ${basis}`,
     totalMoved: (from, to, basis) => `Totale da ${from} a ${to}, ${basis}`,
   },
+  storeAlerts: {
+    lost: (store) => `Store UniFi ${store}: non si legge`,
+    since: (time) => `Controlli falliti dalle ${time}, possono mancare avvisi sugli ordini`,
+    back: (store) => `Store UniFi ${store}: si legge di nuovo`,
+    regular: (time) => `Controlli regolari dalle ${time}`,
+  },
   testMessage: { title: "Stocknock: messaggio di prova", body: "Gli avvisi degli ordini arrivano qui" },
   share: {
     heading: (order, store) => `${order}, store UniFi ${store}`,

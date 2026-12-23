@@ -143,7 +143,7 @@ Everything else is in Settings.
 
 - The store does not say how many pieces are left: "available" does not promise the quantity.
 - A return shorter than the time between two checks can be missed. The time is 15 minutes, and 5 at least.
-- The app reads the pages of the store, which are not an official API and can change without notice. When a page cannot be read, the app says so and sends no alert.
+- The app reads the pages of the store, which are not an official API and can change without notice. When a page cannot be read, the app says so and never takes its items for sold out. An alert for a store that stays unreadable for hours can be turned on in Settings.
 - The link to the cart uses an internal API of the store and can stop working. The message is then sent without it.
 - Buying stays manual.
 - Alerts on the iPhone need iOS 16.4 and the app on the Home screen.

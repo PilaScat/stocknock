@@ -143,7 +143,7 @@ Tutto il resto è nelle Impostazioni.
 
 - Lo store non dice quanti pezzi restano: "disponibile" non garantisce la quantità.
 - Un rientro più breve del tempo fra due controlli può sfuggire. Il tempo è di 15 minuti, e almeno 5.
-- L'app legge le pagine dello store, che non sono un'API ufficiale e possono cambiare senza preavviso. Quando una pagina non si legge, l'app lo dice e non manda avvisi.
+- L'app legge le pagine dello store, che non sono un'API ufficiale e possono cambiare senza preavviso. Quando una pagina non si legge, l'app lo dice e non dà mai per esauriti i suoi articoli. In Impostazioni si può accendere un avviso per lo store che resta illeggibile per ore.
 - Il link al carrello usa un'API interna dello store e può smettere di funzionare. In quel caso il messaggio parte senza.
 - L'acquisto resta a mano.
 - Gli avvisi su iPhone richiedono iOS 16.4 e l'app nella schermata Home.

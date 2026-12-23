@@ -4,13 +4,13 @@ import { z } from "zod";
 import { MINUTE } from "../../clock.js";
 import { LOCALE_NAMES, copyFor, type Copy } from "../../i18n/index.js";
 import type { Services } from "../../services.js";
-import { AUTOMATIC, LANGUAGE_CHOICES, MAX_INTERVAL_MINUTES } from "../../settings.js";
+import { AUTOMATIC, LANGUAGE_CHOICES, MAX_INTERVAL_MINUTES, MAX_STORE_ALERT_HOURS } from "../../settings.js";
 import { MIN_INTERVAL_MS } from "../../store/schedule.js";
 import { MAX_PASSKEY_NAME } from "../../access/passkeys.js";
 import { MAX_PASSWORD } from "../../access/passwords.js";
 import { DestinationError, MAX_ADDRESS, MAX_DESTINATION_NAME } from "../../notify/destinations.js";
 import type { Failure } from "../../notify/message.js";
-import { Button, Confirm, Field, LinkButton, PageHead, Panel, boxClass, inputClass, linkClass } from "../components.js";
+import { Button, Check, Confirm, Field, LinkButton, PageHead, Panel, boxClass, inputClass, linkClass } from "../components.js";
 import { addressOf, answerJson, attempt, background, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
 import { ImportForm } from "../parts/import-form.js";
 import { cx, date, type View } from "../view.js";
@@ -141,6 +141,34 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
   );
 }
 
+function AlertOption({ name, label, checked, children }: { name: string; label: string; checked: boolean; children: Child }) {
+  return (
+    <div role="group" aria-label={label} class="py-6 first:pt-0">
+      <Check name={name} label={label} checked={checked} />
+      <div class="mt-2 flex flex-wrap items-start gap-x-6 gap-y-4 pl-7">{children}</div>
+    </div>
+  );
+}
+
+function AlertOptionsSection({ services, view }: { services: Services; view: View }) {
+  const { settings: text, actions } = view.copy.ui;
+  const { storeAlert, storeAlertHours } = services.settings.values();
+  return (
+    <SettingsSection id="alert-options" title={text.alertOptions}>
+      <form method="post" action="/settings/alerts">
+        <div class="divide-y">
+          <AlertOption name="storeAlert" label={text.storeAlert} checked={storeAlert}>
+            <Field id="store-alert-hours" label={text.storeAlertHours} hint={text.storeAlertHint}>
+              <input id="store-alert-hours" name="storeAlertHours" type="number" min={1} max={MAX_STORE_ALERT_HOURS} step={1} required inputmode="numeric" value={String(storeAlertHours)} class={cx(boxClass, "w-28 tabular-nums")} />
+            </Field>
+          </AlertOption>
+        </div>
+        <Button label={actions.save} />
+      </form>
+    </SettingsSection>
+  );
+}
+
 function AccessSection({ services, view }: { services: Services; view: View }) {
   const { settings: text, actions, access, errors } = view.copy.ui;
   const passkeys = services.passkeys.list();
@@ -220,6 +248,7 @@ function settingsPage(c: Ctx, services: Services) {
       <div class="flex flex-col gap-8 lg:gap-10">
         <Checks services={services} view={view} />
         <DestinationsSection services={services} view={view} />
+        <AlertOptionsSection services={services} view={view} />
         <AccessSection services={services} view={view} />
         <StatusSection services={services} view={view} />
         <SettingsSection title={text.transfer}>
@@ -246,6 +275,14 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
       settings.save({ intervalMinutes: Number(textOf(form, "interval")), ...(language ? { language } : {}) });
       settings.rememberBrowser(browser);
       setFlash(c, copyFor(settings.pageLocale(browser)).ui.notices.saved);
+    });
+  });
+
+  app.post("/settings/alerts", async (c) => {
+    const form = await c.req.formData();
+    return attempt(c, "/settings", () => {
+      settings.save({ storeAlert: form.has("storeAlert"), storeAlertHours: Number(textOf(form, "storeAlertHours")) });
+      setFlash(c, c.get("view").copy.ui.notices.saved);
     });
   });
 

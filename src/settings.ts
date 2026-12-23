@@ -7,6 +7,8 @@ import { REGIONS, type StoreId } from "./store/regions.js";
 import { DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS } from "./store/schedule.js";
 
 export const MAX_INTERVAL_MINUTES = 24 * 60;
+export const DEFAULT_STORE_ALERT_HOURS = 3;
+export const MAX_STORE_ALERT_HOURS = 7 * 24;
 export const AUTOMATIC = "automatic";
 export const LANGUAGE_CHOICES = [AUTOMATIC, ...LOCALES] as const;
 
@@ -18,12 +20,19 @@ const settingsSchema = z.object({
     .min(MIN_INTERVAL_MS / MINUTE)
     .max(MAX_INTERVAL_MINUTES)
     .catch(DEFAULT_INTERVAL_MS / MINUTE),
+  storeAlert: z.stringbool().catch(false),
+  storeAlertHours: z.coerce.number().int().min(1).max(MAX_STORE_ALERT_HOURS).catch(DEFAULT_STORE_ALERT_HOURS),
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
 
 export const settingsInput = z
-  .object({ language: z.enum(LANGUAGE_CHOICES), intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(MAX_INTERVAL_MINUTES) })
+  .object({
+    language: z.enum(LANGUAGE_CHOICES),
+    intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(MAX_INTERVAL_MINUTES),
+    storeAlert: z.boolean(),
+    storeAlertHours: z.number().int().min(1).max(MAX_STORE_ALERT_HOURS),
+  })
   .partial();
 
 export class Settings {

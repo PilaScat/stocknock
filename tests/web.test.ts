@@ -484,9 +484,22 @@ describe("settings page", () => {
     const saved = await visitor.follow(await visitor.post("/settings", { interval: "30", language: "it" }));
     expect(saved.text).toContain("Salvato");
     expect(saved.text).toContain("Minuti fra un controllo e l'altro");
-    expect(world.settings.values()).toEqual({ intervalMinutes: 30, language: "it" });
+    expect(world.settings.values()).toMatchObject({ intervalMinutes: 30, language: "it" });
     expect((await visitor.follow(await visitor.post("/settings", { interval: "1", language: "xx" }))).text).toContain("Alcuni campi non sono validi");
     expect(world.settings.values().intervalMinutes).toBe(30);
+  });
+
+  it("keeps every alert option off until it is turned on", async () => {
+    const box = (name: string) => new RegExp(`<input type="checkbox" name="${name}"[^>]*>`).exec(body)?.[0] ?? "";
+    let { body } = await visitor.get("/settings");
+    expect(box("storeAlert")).not.toContain("checked");
+    ({ body } = await visitor.follow(await visitor.post("/settings/alerts", { storeAlert: "1", storeAlertHours: "5" })));
+    expect(visibleText(body)).toContain("Saved");
+    expect(box("storeAlert")).toContain("checked");
+    expect(world.settings.values()).toMatchObject({ storeAlert: true, storeAlertHours: 5 });
+    expect((await visitor.follow(await visitor.post("/settings/alerts", { storeAlertHours: "0" }))).text).toContain("Some fields are not valid");
+    await visitor.post("/settings/alerts", { storeAlertHours: "5" });
+    expect(world.settings.values()).toMatchObject({ storeAlert: false, storeAlertHours: 5 });
   });
 
   it("follows the browser until a language is chosen, and alerts follow the browser that saved", async () => {

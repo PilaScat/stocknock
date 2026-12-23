@@ -39,6 +39,7 @@ Rules for the visible texts. They live in `src/i18n/`: `en.ts` and `ui-en.ts` ar
 | can be bought now | **available** | **disponibile** | in stock, in magazzino |
 | the day it comes back | **return** | **rientro** | restock, riassortimento |
 | reading the store | **check** | **controllo** | scan, round, scansione |
+| a store whose checks keep failing | **unreadable**, **not readable** | **illeggibile**, **non si legge** | down, offline |
 | an order closed after buying | **bought** | **acquistato** | done, purchased, comprato |
 | an order with what was bought of it before | **whole order** | **ordine intero** | parent, main order, ordine padre |
 | a message about a change | **alert** | **avviso** | notification, notifica |

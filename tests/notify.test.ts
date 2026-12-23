@@ -129,10 +129,10 @@ describe("destinations and outbox", () => {
 describe("settings", () => {
   it("keeps the interval at five minutes or more, even if the database says otherwise", () => {
     const world = createWorld();
-    expect(world.settings.values()).toEqual({ language: "automatic", intervalMinutes: 15 });
+    expect(world.settings.values()).toMatchObject({ language: "automatic", intervalMinutes: 15 });
     expect(() => world.settings.save({ intervalMinutes: 4 })).toThrow();
     world.settings.save({ intervalMinutes: 5, language: "it" });
-    expect(world.restart().settings.values()).toEqual({ language: "it", intervalMinutes: 5 });
+    expect(world.restart().settings.values()).toMatchObject({ language: "it", intervalMinutes: 5 });
     world.db.exec("UPDATE settings SET value = '1' WHERE key = 'intervalMinutes'");
     expect(world.settings.values().intervalMinutes).toBe(15);
   });

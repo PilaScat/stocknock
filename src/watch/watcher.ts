@@ -7,6 +7,7 @@ import type { RoundReason, RoundSchedule } from "../store/schedule.js";
 import type { RoundReport, StoreSync } from "../store/sync.js";
 import type { TaxRates } from "../store/tax.js";
 import type { OrderWatch } from "./order-watch.js";
+import type { StoreSilence } from "./store-silence.js";
 
 export interface WatcherOptions {
   orders: Orders;
@@ -14,6 +15,7 @@ export interface WatcherOptions {
   schedule: RoundSchedule;
   tax: TaxRates;
   watch: OrderWatch;
+  silence: StoreSilence;
   outbox: Outbox;
   clock: Clock;
   log: Logger;
@@ -28,9 +30,9 @@ export class Watcher {
   }
 
   async tick(): Promise<void> {
-    const { orders, schedule, clock, outbox, log } = this.#options;
+    const { orders, schedule, clock, log } = this.#options;
     const due = orders.openStores().filter((store) => clock.now() >= schedule.nextAt(store, "timer"));
-    const jobs = [...due.map((store) => this.check(store, "timer")), outbox.deliver()];
+    const jobs = [...due.map((store) => this.check(store, "timer")), this.#tell()];
     for (const result of await Promise.allSettled(jobs)) {
       if (result.status === "rejected") log.error("tick failed", { error: result.reason });
     }
@@ -46,6 +48,15 @@ export class Watcher {
     const round = this.#round(store, reason).finally(() => this.#running.delete(store));
     this.#running.set(store, round);
     return round;
+  }
+
+  async #tell(): Promise<void> {
+    const { silence, outbox } = this.#options;
+    try {
+      silence.check();
+    } finally {
+      await outbox.deliver();
+    }
   }
 
   async #round(store: StoreId, reason: RoundReason): Promise<RoundReport> {
