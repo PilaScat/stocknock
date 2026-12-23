@@ -6,6 +6,7 @@ import type { StoreId } from "../store/regions.js";
 import type { RoundReason, RoundSchedule } from "../store/schedule.js";
 import type { RoundReport, StoreSync } from "../store/sync.js";
 import type { TaxRates } from "../store/tax.js";
+import type { Digest } from "./digest.js";
 import type { OrderWatch } from "./order-watch.js";
 import type { StoreSilence } from "./store-silence.js";
 
@@ -16,6 +17,7 @@ export interface WatcherOptions {
   tax: TaxRates;
   watch: OrderWatch;
   silence: StoreSilence;
+  digest: Digest;
   outbox: Outbox;
   clock: Clock;
   log: Logger;
@@ -51,9 +53,10 @@ export class Watcher {
   }
 
   async #tell(): Promise<void> {
-    const { silence, outbox } = this.#options;
+    const { silence, digest, outbox } = this.#options;
     try {
       silence.check();
+      digest.check();
     } finally {
       await outbox.deliver();
     }

@@ -161,7 +161,7 @@ function AlertOption({ name, label, hint, checked, children }: { name: string; l
 
 function AlertOptionsSection({ services, view }: { services: Services; view: View }) {
   const { settings: text, actions } = view.copy.ui;
-  const { storeAlert, storeAlertHours, quietHours, quietFrom, quietTo } = services.settings.values();
+  const { storeAlert, storeAlertHours, quietHours, quietFrom, quietTo, dailySummary, summaryAt, summaryAlsoAt } = services.settings.values();
   return (
     <SettingsSection id="alert-options" title={text.alertOptions}>
       <form method="post" action="/settings/alerts">
@@ -177,6 +177,14 @@ function AlertOptionsSection({ services, view }: { services: Services; view: Vie
             </Field>
             <Field id="quiet-to" label={text.quietTo}>
               <input id="quiet-to" name="quietTo" type="time" required value={quietTo} class={timeClass} />
+            </Field>
+          </AlertOption>
+          <AlertOption name="dailySummary" label={text.dailySummary} hint={text.summaryHint} checked={dailySummary}>
+            <Field id="summary-at" label={text.summaryAt}>
+              <input id="summary-at" name="summaryAt" type="time" required value={summaryAt} class={timeClass} />
+            </Field>
+            <Field id="summary-also-at" label={text.summaryAlsoAt}>
+              <input id="summary-also-at" name="summaryAlsoAt" type="time" value={summaryAlsoAt} class={timeClass} />
             </Field>
           </AlertOption>
         </div>
@@ -301,7 +309,16 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
     const [quietFrom, quietTo] = [textOf(form, "quietFrom"), textOf(form, "quietTo")];
     return attempt(c, "/settings", () => {
       if (quietFrom === quietTo) return setFlash(c, errors.sameTimes, "danger");
-      settings.save({ storeAlert: form.has("storeAlert"), storeAlertHours: Number(textOf(form, "storeAlertHours")), quietHours: form.has("quietHours"), quietFrom, quietTo });
+      settings.save({
+        storeAlert: form.has("storeAlert"),
+        storeAlertHours: Number(textOf(form, "storeAlertHours")),
+        quietHours: form.has("quietHours"),
+        quietFrom,
+        quietTo,
+        dailySummary: form.has("dailySummary"),
+        summaryAt: textOf(form, "summaryAt"),
+        summaryAlsoAt: textOf(form, "summaryAlsoAt"),
+      });
       setFlash(c, notices.saved);
     });
   });

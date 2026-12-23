@@ -20,6 +20,7 @@ import { RoundSchedule } from "./store/schedule.js";
 import { StoreSync } from "./store/sync.js";
 import { TaxRates } from "./store/tax.js";
 import { Updates } from "./updates.js";
+import { Digest } from "./watch/digest.js";
 import { OrderWatch } from "./watch/order-watch.js";
 import { StoreSilence } from "./watch/store-silence.js";
 import { Watcher } from "./watch/watcher.js";
@@ -80,6 +81,7 @@ export function createServices(options: ServicesOptions): Services {
   const outbox = new Outbox({ db, destinations, quiet, clock, log });
   const watch = new OrderWatch({ db, orders, schedule, outbox, clock, locale: () => settings.alertLocale(), timeZone });
   const silence = new StoreSilence({ db, orders, schedule, settings, outbox, clock, timeZone });
-  const watcher = new Watcher({ orders, sync, schedule, tax, watch, silence, outbox, clock, log });
+  const digest = new Digest({ orders, settings, outbox, clock, timeZone });
+  const watcher = new Watcher({ orders, sync, schedule, tax, watch, silence, digest, outbox, clock, log });
   return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, push, destinations, quiet, outbox, watcher, log };
 }

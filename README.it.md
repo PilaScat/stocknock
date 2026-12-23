@@ -22,7 +22,7 @@
 
 - **Più ordini insieme**, ognuno con articoli, quantità, articoli facoltativi e varianti accettate, per esempio tre sensori singoli al posto della confezione da tre. Un ordine è pronto quando ogni articolo che serve è disponibile.
 - **Avvisi** quando un ordine è pronto o non lo è più, quando un singolo articolo torna o finisce, quando cambia una data di rientro o un prezzo. Un messaggio per ordine a ogni controllo, su Telegram, email e gli altri servizi di [Apprise](https://github.com/caronc/apprise), o direttamente su telefono e computer, tramite il browser.
-- **Opzioni degli avvisi**, spente all'inizio: un avviso per lo store che resta illeggibile per ore, e ore silenziose in cui gli avvisi aspettano.
+- **Opzioni degli avvisi**, spente all'inizio: un avviso per lo store che resta illeggibile per ore, ore silenziose in cui gli avvisi aspettano, e un riepilogo di ogni ordine aperto a orari fissi.
 - **Acquistato in una volta o in più volte**: quello che è stato acquistato tiene i suoi prezzi, il resto rimane aperto con i suoi avvisi, e il totale dell'ordine intero resta in vista.
 - **Totali** con il sovrapprezzo memoria e con o senza IVA, all'aliquota del Paese scelto.
 - **Messaggio per il cliente**: articoli, link e totale, pronto da inviare, con un link al carrello già pieno.
@@ -133,7 +133,7 @@ Un rilascio è un tag annotato `vAAAA.MM.N`, che fa partire `release.yml`: verif
 |---|---|---|
 | `PUID` | `99` | Utente a cui va la cartella dei dati e con cui gira l'app. |
 | `PGID` | `100` | Gruppo a cui va la cartella dei dati e con cui gira l'app. |
-| `TZ` | UTC | Fuso orario di date e ore in pagine e avvisi, e delle ore silenziose. |
+| `TZ` | UTC | Fuso orario di date e ore in pagine e avvisi, delle ore silenziose e del riepilogo. |
 | `PORT` | `8791` | Porta dell'app. |
 | `DATA_DIR` | `/data` | Cartella del database. |
 | `TRUST_PROXY` | vuota | Con `1` l'indirizzo del visitatore, per il blocco dopo cinque password sbagliate, è l'ultimo di `X-Forwarded-For`. Solo se nessuno può raggiungere la porta senza passare dal proxy. |

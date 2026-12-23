@@ -1,7 +1,7 @@
 import { copyFor, formatDay, formatMoney, type Copy, type Locale } from "../i18n/index.js";
 import { choiceName, countedName, lineName, priceBasis, stateLabel, statusLabel } from "../orders/labels.js";
 import type { AlertToggles, Order } from "../orders/model.js";
-import { vatOf, type OrderSummary, type PricedChoice } from "../orders/summary.js";
+import { amountOf, vatOf, type OrderSummary, type PricedChoice } from "../orders/summary.js";
 import { productUrl } from "../store/regions.js";
 import { isPreorderOpen } from "../store/status.js";
 import type { Changes, ItemChange } from "./changes.js";
@@ -40,6 +40,14 @@ export function alertFor(order: Order, summary: OrderSummary, changes: Changes, 
   return { title: titleOf(order, summary, ready, items, copy), body: [...lines, ...totals].join("\n") || statusLines(summary, copy, locale) };
 }
 
+export function summaryAlert(order: Order, summary: OrderSummary, locale: Locale): Alert {
+  const copy = copyFor(locale);
+  const isGross = order.vat && summary.taxRate !== null;
+  const total = copy.alerts.total(formatMoney(amountOf(summary, isGross), summary.currency, locale), priceBasis(order.store, isGross, copy));
+  const title = summary.ready === true ? readyTitle(order, summary, copy) : progressTitle(order, summary, copy);
+  return { title, body: [statusLines(summary, copy, locale), total].filter(Boolean).join("\n") };
+}
+
 function isAboutPrice({ kind }: ItemChange): boolean {
   return TOGGLE_OF[kind] === "price";
 }
@@ -50,11 +58,18 @@ function withoutRepeats(items: ItemChange[]): ItemChange[] {
 }
 
 function titleOf(order: Order, summary: OrderSummary, ready: boolean | null, items: ItemChange[], copy: Copy): string {
-  const { available, lines } = summary;
   if (ready === false) return copy.alerts.notReady(order.name);
-  if (ready === true) return available === lines.length ? copy.alerts.ready(order.name) : copy.alerts.readyWithout(order.name, available, lines.length);
+  if (ready === true) return readyTitle(order, summary, copy);
   if (items.every(isAboutPrice)) return copy.alerts.priceChange(order.name);
-  return copy.alerts.progress(order.name, available, lines.length);
+  return progressTitle(order, summary, copy);
+}
+
+function readyTitle({ name }: Order, { available, lines }: OrderSummary, copy: Copy): string {
+  return available === lines.length ? copy.alerts.ready(name) : copy.alerts.readyWithout(name, available, lines.length);
+}
+
+function progressTitle({ name }: Order, { available, lines }: OrderSummary, copy: Copy): string {
+  return copy.alerts.progress(name, available, lines.length);
 }
 
 function statusLines(summary: OrderSummary, copy: Copy, locale: Locale): string {

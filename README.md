@@ -22,7 +22,7 @@
 
 - **Several orders at once**, each with its items, quantities, optional items and accepted variants, for example three single sensors in place of a pack of three. An order is ready when every item it needs is available.
 - **Alerts** when an order is ready or no longer is, when a single item comes back or runs out, when a return date or a price changes. One message for each order at each check, on Telegram, email and the other services of [Apprise](https://github.com/caronc/apprise), or straight on the phone or computer, through its browser.
-- **Alert options**, off at the start: an alert for a store that stays unreadable for hours, and quiet hours in which alerts wait.
+- **Alert options**, off at the start: an alert for a store that stays unreadable for hours, quiet hours in which alerts wait, and a summary of each open order at set times.
 - **Bought in one go or in several**: what was bought keeps its prices, the rest stays open with its alerts, and the total of the whole order stays in sight.
 - **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
 - **Message for the client**: items, links and total, ready to send, with a link to the cart already filled.
@@ -133,7 +133,7 @@ A release is an annotated tag `vYYYY.MM.N`, which starts `release.yml`: checks, 
 |---|---|---|
 | `PUID` | `99` | User that owns the data folder and runs the app. |
 | `PGID` | `100` | Group that owns the data folder and runs the app. |
-| `TZ` | UTC | Time zone of the dates and times in pages and alerts, and of the quiet hours. |
+| `TZ` | UTC | Time zone of the dates and times in pages and alerts, of the quiet hours and of the summary. |
 | `PORT` | `8791` | Port of the app. |
 | `DATA_DIR` | `/data` | Folder of the database. |
 | `TRUST_PROXY` | empty | With `1` the address of the visitor, for the lock after five wrong passwords, is the last one of `X-Forwarded-For`. Only when nobody can reach the port without going through the proxy. |

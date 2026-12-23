@@ -44,6 +44,7 @@ Rules for the visible texts. They live in `src/i18n/`: `en.ts` and `ui-en.ts` ar
 | an order with what was bought of it before | **whole order** | **ordine intero** | parent, main order, ordine padre |
 | a message about a change | **alert** | **avviso** | notification, notifica |
 | hours without alerts | **quiet hours** | **ore silenziose** | do not disturb, night mode |
+| the state of an order at a set time | **summary** | **riepilogo** | digest, report, resoconto |
 | where alerts go | **destination** | **destinazione** | channel, canale |
 | the memory extra on the price | **memory surcharge** | **sovrapprezzo memoria** | fee, supplemento |
 | removing for good | **Delete** | **Elimina** | Remove, Cancella |
