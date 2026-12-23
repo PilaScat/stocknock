@@ -20,6 +20,7 @@ import { StoreSync } from "./store/sync.js";
 import { TaxRates } from "./store/tax.js";
 import { Updates } from "./updates.js";
 import { OrderWatch } from "./watch/order-watch.js";
+import { StoreSilence } from "./watch/store-silence.js";
 import { Watcher } from "./watch/watcher.js";
 
 export interface ServicesOptions {
@@ -75,6 +76,7 @@ export function createServices(options: ServicesOptions): Services {
   const carts = new Carts({ client, schedule, clock, log });
   const outbox = new Outbox({ db, destinations, clock, log });
   const watch = new OrderWatch({ db, orders, schedule, outbox, clock, locale: () => settings.alertLocale(), timeZone });
-  const watcher = new Watcher({ orders, sync, schedule, tax, watch, outbox, clock, log });
+  const silence = new StoreSilence({ db, orders, schedule, settings, outbox, clock, timeZone });
+  const watcher = new Watcher({ orders, sync, schedule, tax, watch, silence, outbox, clock, log });
   return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, push, destinations, outbox, watcher, log };
 }

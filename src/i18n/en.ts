@@ -42,6 +42,12 @@ export const en = {
     total: (total: string, basis: string) => `Total ${total}, ${basis}`,
     totalMoved: (from: string, to: string, basis: string) => `Total from ${from} to ${to}, ${basis}`,
   },
+  storeAlerts: {
+    lost: (store: string) => `UniFi store ${store}: not readable`,
+    since: (time: string) => `Checks failing since ${time}, order alerts may be missing`,
+    back: (store: string) => `UniFi store ${store}: readable again`,
+    regular: (time: string) => `Checks working since ${time}`,
+  },
   testMessage: { title: "Stocknock: test message", body: "Order alerts arrive here" },
   share: {
     heading: (order: string, store: string) => `${order}, UniFi store ${store}`,
