@@ -47,6 +47,7 @@ Share, in an order, creates the link of a read-only page. It works for whoever c
 | Anyone, with the whole app public | A reverse proxy with HTTPS. The password is created first, because the first visitor creates it |
 
 - Every other address under `/shared` answers with the same 404, also to who is signed in. The pages are not indexed and not kept in a cache.
+- While it is on screen, the page asks the app for its state every thirty seconds; without JavaScript it reloads every minute. This makes no request to the store.
 - The page has no link to the app, no form and no cart. It shows the name of the order, so the name is chosen with that in mind.
 - The code of a page is in its address, so the access log of the proxy has it too.
 - `TRUST_PROXY=1` is for the lock after five wrong passwords, as above: the shared pages do not need it.
