@@ -158,4 +158,9 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE orders ADD COLUMN part_of INTEGER REFERENCES orders (id) ON DELETE SET NULL;
   CREATE INDEX orders_by_whole ON orders (part_of);
   `,
+  `
+  ALTER TABLE store_state ADD COLUMN failing_since INTEGER;
+  ALTER TABLE store_state ADD COLUMN failed_rounds INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE store_state ADD COLUMN told_at INTEGER;
+  `,
 ];

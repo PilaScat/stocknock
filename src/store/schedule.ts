@@ -22,6 +22,9 @@ export interface StoreState {
   lastError: string | null;
   problem: StoreProblem | null;
   catalogReadAt: number | null;
+  failingSince: number | null;
+  failedRounds: number;
+  toldAt: number | null;
 }
 
 interface StateRow {
@@ -34,6 +37,9 @@ interface StateRow {
   last_error: string | null;
   problem: StoreProblem | null;
   catalog_read_at: number | null;
+  failing_since: number | null;
+  failed_rounds: number;
+  told_at: number | null;
 }
 
 export function safeInterval(intervalMs: number): number {
@@ -64,6 +70,9 @@ export class RoundSchedule {
       lastError: row.last_error,
       problem: row.problem,
       catalogReadAt: row.catalog_read_at,
+      failingSince: row.failing_since,
+      failedRounds: row.failed_rounds,
+      toldAt: row.told_at,
     };
   }
 
@@ -109,6 +118,22 @@ export class RoundSchedule {
     this.#db
       .prepare("UPDATE store_state SET refusals = ?, last_error = ?, problem = 'refused', next_at = ? WHERE store = ?")
       .run(refusals, message, this.#clock.now() + wait, store);
+  }
+
+  roundFailed(store: StoreId): void {
+    this.#db.prepare("UPDATE store_state SET failing_since = coalesce(failing_since, ?), failed_rounds = failed_rounds + 1 WHERE store = ?").run(this.#clock.now(), store);
+  }
+
+  roundRead(store: StoreId): void {
+    this.#db.prepare("UPDATE store_state SET failing_since = NULL, failed_rounds = 0 WHERE store = ?").run(store);
+  }
+
+  told(store: StoreId, at: number | null): void {
+    this.#db.prepare("UPDATE store_state SET told_at = ? WHERE store = ?").run(at, store);
+  }
+
+  forgetFailures(store: StoreId): void {
+    this.#db.prepare("UPDATE store_state SET failing_since = NULL, failed_rounds = 0, told_at = NULL WHERE store = ? AND (failing_since IS NOT NULL OR told_at IS NOT NULL)").run(store);
   }
 
   saveBuildId(store: StoreId, buildId: string): void {
