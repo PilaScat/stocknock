@@ -61,10 +61,10 @@ function bindBusy() {
   });
 }
 
-function fieldProblem({ validity, min, max }) {
+function fieldProblem({ type, validity, min, max }) {
   const { fieldMissing, fieldRange, fieldWhole } = document.body.dataset;
-  if (validity.badInput || validity.stepMismatch) return fieldWhole;
-  if (validity.valueMissing) return fieldMissing;
+  if (type !== "time" && (validity.badInput || validity.stepMismatch)) return fieldWhole;
+  if (validity.valueMissing || validity.badInput) return fieldMissing;
   if (validity.rangeUnderflow || validity.rangeOverflow) return fieldRange.replace("{min}", min).replace("{max}", max);
   return "";
 }

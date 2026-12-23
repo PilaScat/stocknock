@@ -348,6 +348,24 @@ describe("orders", () => {
     expect(world.settings.values().intervalMinutes).toBe(30);
   });
 
+  it("asks for a whole time when only the hour was typed", async () => {
+    await page.open(`${base}/settings`);
+    const saying = async () => {
+      await page.run(`document.querySelector("#alert-options form button").click()`);
+      return page.run<string>(`document.getElementById("quiet-from").validationMessage`);
+    };
+    await page.fill({ "quiet-from": "" });
+    expect(await saying()).toBe("This field is required");
+    await page.run(`document.getElementById("quiet-from").focus()`);
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "1", code: "Digit1", windowsVirtualKeyCode: 49, text: "1" });
+    expect(await page.run(`document.getElementById("quiet-from").validity.badInput`)).toBe(true);
+    expect(await saying()).toBe("This field is required");
+    await page.fill({ "quiet-from": "21:15" });
+    await page.submit(`document.querySelector("#alert-options form button").click()`);
+    expect(await page.text()).toContain("Saved");
+    expect(world.settings.values()).toMatchObject({ quietHours: false, quietFrom: "21:15" });
+  });
+
   it("keeps the theme chosen by hand", async () => {
     const isDark = () => page.run<boolean>("document.documentElement.classList.contains('dark')");
     await page.open(`${base}/`);

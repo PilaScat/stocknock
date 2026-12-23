@@ -40,7 +40,7 @@ const MOST_WORDS = { button: 3, label: 6, hint: 12 };
 const SHOWN_AS: Readonly<Record<string, RegExp>> = {
   button: /<(?:Button|LinkButton|Confirm|StateButton)\b[^>]*?\blabel=\{([\w.]+)\}/g,
   label: /<(?:Field|Check|AlertOption)\b[^>]*?\blabel=\{([\w.]+)\}/g,
-  hint: /<(?:Field|SettingsSection|Confirm)\b[^>]*?\bhint=\{([\w.]+)(?:\([^)]*\))?\}/g,
+  hint: /<(?:Field|SettingsSection|Confirm|AlertOption)\b[^>]*?\bhint=\{([\w.]+)(?:\([^)]*\))?\}/g,
 };
 
 function textsShownAs(kind: string): string[] {

@@ -493,13 +493,35 @@ describe("settings page", () => {
     const box = (name: string) => new RegExp(`<input type="checkbox" name="${name}"[^>]*>`).exec(body)?.[0] ?? "";
     let { body } = await visitor.get("/settings");
     expect(box("storeAlert")).not.toContain("checked");
-    ({ body } = await visitor.follow(await visitor.post("/settings/alerts", { storeAlert: "1", storeAlertHours: "5" })));
+    expect(box("quietHours")).not.toContain("checked");
+    const times = { storeAlertHours: "5", quietFrom: "23:00", quietTo: "07:30" };
+    const save = async (fields: Record<string, string>) => visitor.follow(await visitor.post("/settings/alerts", { ...times, ...fields }));
+    ({ body } = await save({ storeAlert: "1", quietHours: "1" }));
     expect(visibleText(body)).toContain("Saved");
     expect(box("storeAlert")).toContain("checked");
-    expect(world.settings.values()).toMatchObject({ storeAlert: true, storeAlertHours: 5 });
-    expect((await visitor.follow(await visitor.post("/settings/alerts", { storeAlertHours: "0" }))).text).toContain("Some fields are not valid");
-    await visitor.post("/settings/alerts", { storeAlertHours: "5" });
-    expect(world.settings.values()).toMatchObject({ storeAlert: false, storeAlertHours: 5 });
+    expect(box("quietHours")).toContain("checked");
+    expect(world.settings.values()).toMatchObject({ storeAlert: true, storeAlertHours: 5, quietHours: true, quietFrom: "23:00", quietTo: "07:30" });
+    expect((await save({ storeAlertHours: "0" })).text).toContain("Some fields are not valid");
+    expect((await save({ quietTo: "7:30" })).text).toContain("Some fields are not valid");
+    expect((await save({ quietTo: "23:00" })).text).toContain("Quiet hours need two different times");
+    expect(world.settings.values().storeAlert).toBe(true);
+    await save({});
+    expect(world.settings.values()).toMatchObject({ storeAlert: false, storeAlertHours: 5, quietHours: false, quietFrom: "23:00" });
+  });
+
+  it("says until when the messages wait, in red only after a failure", async () => {
+    const phone = await world.destinations.add({ name: "Phone", url: "json://phone.test" });
+    world.outbox.add([phone], { title: "t", body: "b" });
+    world.outbox.add([phone], { title: "t", body: "b" });
+    const line = async () => /<span class="([^"]*)">(Messages waiting[^<]*)</.exec((await visitor.get("/settings")).body)?.slice(1) ?? [];
+    world.settings.save({ quietHours: true, quietFrom: "10:00", quietTo: "12:30" });
+    expect(await line()).toEqual([expect.stringContaining("text-ink-2"), "Messages waiting: 2, until 12:30"]);
+    world.settings.save({ quietTo: "13:00" });
+    expect((await line())[1]).toBe("Messages waiting: 2, until 13:00");
+    world.settings.save({ quietHours: false });
+    world.notifier.failing = true;
+    await world.outbox.deliver();
+    expect(await line()).toEqual([expect.stringContaining("text-danger"), "Messages waiting: 2, connection refused"]);
   });
 
   it("follows the browser until a language is chosen, and alerts follow the browser that saved", async () => {
