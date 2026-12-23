@@ -26,7 +26,7 @@
 - **Acquistato in una volta o in più volte**: quello che è stato acquistato tiene i suoi prezzi, il resto rimane aperto con i suoi avvisi, e il totale dell'ordine intero resta in vista.
 - **Totali** con il sovrapprezzo memoria e con o senza IVA, all'aliquota del Paese scelto.
 - **Messaggio per il cliente**: articoli, link e totale, pronto da inviare, con un link al carrello già pieno.
-- **Pagina condivisa**, ordine per ordine: chi ha il link vede stato, articoli e, se si vuole, prezzi, senza accedere e senza poter cambiare niente.
+- **Pagina condivisa**, ordine per ordine: chi ha il link vede stato, articoli e, se si vuole, prezzi, senza accedere e senza poter cambiare niente ([come pubblicarla](docs/operations.md#shared-pages)).
 - **Disponibilità degli ultimi 30 giorni** e **variazioni di prezzo**, articolo per articolo, col prezzo più basso e il più alto visti.
 - **Europa, Stati Uniti, Regno Unito e Canada**, con gli articoli aggiunti da una ricerca, da link e SKU incollati o da un file.
 - **Leggera sullo store**: poche richieste, mai due controlli dello stesso store entro cinque minuti, e attese più lunghe quando lo store rifiuta.
@@ -158,7 +158,7 @@ I documenti sono in inglese.
 |---|---|
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisioni e trappole del progetto. |
 | [docs/api.md](docs/api.md) | API di stato e widget per Homepage. |
-| [docs/operations.md](docs/operations.md) | Deploy, HTTPS, aggiornamenti, backup, rilascio e smoke test. |
+| [docs/operations.md](docs/operations.md) | Deploy, HTTPS, pagine condivise, aggiornamenti, backup, rilascio e smoke test. |
 | [docs/UI-COPY.md](docs/UI-COPY.md) | Regole per i testi visibili. |
 | [CHANGELOG.md](CHANGELOG.md) | Note di ogni versione. |
 | [SECURITY.md](SECURITY.md) | Come segnalare una vulnerabilità. |

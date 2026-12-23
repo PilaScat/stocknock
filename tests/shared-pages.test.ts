@@ -62,9 +62,11 @@ describe("shared page", () => {
     expect(none.text).not.toMatch(CURRENCY);
     expect(none.text).not.toContain("Unit price");
     const net = await guest.get(await share(id, "net"));
+    expectPublic(net, 200);
     expect(net.text).toContain("€35.00");
     expect(net.text).toContain("VAT excluded");
     const gross = await guest.get(await share(id, "gross"));
+    expectPublic(gross, 200);
     expect(gross.text).toContain("€42.70");
     expect(gross.text).not.toContain("€35.00");
     expect(gross.text).toContain("VAT included");
