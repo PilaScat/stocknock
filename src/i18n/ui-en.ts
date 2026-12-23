@@ -191,7 +191,7 @@ export const uiEn = {
   share: {
     title: "Share",
     prices: "Prices",
-    priceChoices: { none: "No prices", net: "Without VAT", gross: "With VAT" },
+    priceChoices: { none: "No prices", net: "Without VAT", gross: "With VAT", both: "With and without VAT" },
     withoutTax: "Without taxes",
     language: "Language",
     message: "Message",
@@ -209,6 +209,8 @@ export const uiEn = {
     link: "Link",
     deleteHint: "The link stops working at once",
     store: (store: string) => `UniFi store ${store}`,
+    live: "Updates automatically",
+    each: (price: string) => `${price} each`,
     gone: "The page does not exist, or is no longer shared",
     failure: "The page may open again in a few minutes",
   },

@@ -1,3 +1,4 @@
+import type { Child } from "hono/jsx";
 import type { Line } from "../../orders/summary.js";
 import { lineName, stateLabel } from "../../orders/labels.js";
 import { cx, sentence, type View } from "../view.js";
@@ -38,14 +39,22 @@ export function PortRow({ lines }: { lines: readonly Line[] }) {
   );
 }
 
-export function PortPanel({ lines, view }: { lines: readonly Line[]; view: View }) {
-  const present = new Set(lines.map(portState));
-  const { legend, port } = view.copy.ui.order;
+export function Plate({ children }: { children: Child }) {
   return (
     <div class="relative rounded-xl border bg-plate px-6 py-6 sm:px-10">
       {["left-2.5 top-2.5", "right-2.5 top-2.5", "left-2.5 bottom-2.5", "right-2.5 bottom-2.5"].map((corner) => (
         <span class={cx("absolute size-2 rounded-full border border-edge", corner)} aria-hidden="true" />
       ))}
+      {children}
+    </div>
+  );
+}
+
+export function PortPanel({ lines, view }: { lines: readonly Line[]; view: View }) {
+  const present = new Set(lines.map(portState));
+  const { legend, port } = view.copy.ui.order;
+  return (
+    <Plate>
       <ul class="flex flex-wrap gap-x-3 gap-y-4 sm:gap-x-4">
         {lines.map((line, index) => {
           const label = port(index + 1, lineName(line), lineState(line, view));
@@ -69,6 +78,6 @@ export function PortPanel({ lines, view }: { lines: readonly Line[]; view: View 
             </li>
           ))}
       </ul>
-    </div>
+    </Plate>
   );
 }
