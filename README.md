@@ -26,7 +26,7 @@
 - **Bought in one go or in several**: what was bought keeps its prices, the rest stays open with its alerts, and the total of the whole order stays in sight.
 - **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
 - **Message for the client**: items, links and total, ready to send, with a link to the cart already filled.
-- **Shared page**, order by order: whoever has the link sees state, items and, if wanted, prices, without signing in and without changing anything.
+- **Shared page**, order by order: whoever has the link sees state, items and, if wanted, prices, without signing in and without changing anything ([ways to publish it](docs/operations.md#shared-pages)).
 - **Availability of the last 30 days** and **price changes**, item by item, with the lowest and highest price seen.
 - **Europe, United States, United Kingdom and Canada**, with items added from a search, from pasted links and SKUs or from a file.
 - **Gentle on the store**: few requests, never two checks of the same store within five minutes, and longer waits when the store refuses.
@@ -156,7 +156,7 @@ Everything else is in Settings.
 |---|---|
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisions and pitfalls of the project. |
 | [docs/api.md](docs/api.md) | Status API and Homepage widget. |
-| [docs/operations.md](docs/operations.md) | Deploy, HTTPS, updates, backup, release and smoke test. |
+| [docs/operations.md](docs/operations.md) | Deploy, HTTPS, shared pages, updates, backup, release and smoke test. |
 | [docs/UI-COPY.md](docs/UI-COPY.md) | Rules for the visible texts. |
 | [CHANGELOG.md](CHANGELOG.md) | Notes of each version. |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability. |

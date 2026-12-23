@@ -72,7 +72,7 @@ Measured on 22/12/2026 on the four stores.
 - **Five wrong passwords lock the address for fifteen minutes**, also for the right one. The attempt is counted before the password is verified, so parallel requests do not get more. Passkeys are not locked, because they cannot be guessed.
 - **Behind a proxy every visitor has the same address**, so one can lock the others. `TRUST_PROXY=1` takes the last address of `X-Forwarded-For`: only when nobody can reach the port without going through the proxy.
 - **A lost password** is replaced with `docker exec stocknock node dist/reset-password.js`, which prints a new one and closes every session. Changing it from Settings closes the other sessions too.
-- **A shared page never sees the session** (`routes/shared.tsx`): its routes come before the view and the sign-in, and it has its own render, also for its 404 and its failures. So it is the same page for everyone, with no link to the app. Its code is 24 random bytes, in clear text in the database because Share shows it again, masked in the log and left out of the export.
+- **A shared page never sees the session** (`routes/shared.tsx`): its routes come before the view and the sign-in, and it has its own render, also for its 404 and its failures. So it is the same page for everyone. Its code is 24 random bytes, in clear text in the database because Share shows it again, masked in the log and left out of the export.
 - **A shared order left without items keeps its Share button**: otherwise its link could not be deleted.
 - **Session and challenge cookies** are `Secure` when the page was opened over HTTPS, seen from `Origin` or `X-Forwarded-Proto`. A form from another site is refused by `hono/csrf`; behind an HTTPS proxy it passes thanks to `Sec-Fetch-Site`.
 
