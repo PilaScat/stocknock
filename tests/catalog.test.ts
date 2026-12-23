@@ -180,7 +180,7 @@ describe("price history", () => {
     expect(recorded(world, "DOOR-S-EU")).toEqual([3_500]);
   });
 
-  it("starts from the prices already in the database, where there is one", () => {
+  it("starts from the prices already in the database, where there is one", async () => {
     const old = openDatabase(":memory:", MIGRATIONS.slice(0, 5));
     const insert = old.prepare(
       "INSERT INTO catalog (store, sku, display_sku, product_slug, variant_slug, title, currency, price, surcharge, status, seen_at, search_text) VALUES ('eu', ?, '', '', '', '', 'EUR', ?, ?, 'Available', 0, '')",
@@ -192,6 +192,11 @@ describe("price history", () => {
     expect(rows).toHaveLength(1);
     expect({ ...rows[0] }).toEqual({ sku: "GATE-ONE-EU", price: 44_500, at: expect.any(Number) as number });
     expect(Math.abs(Number(rows[0]?.at) - Date.now())).toBeLessThan(MINUTE);
+    old.exec(MIGRATIONS[6] ?? "");
+    const world = createWorld({ from: { ...createWorld(), db: old } });
+    world.clock.time = Date.now() + DAY;
+    await world.sync.round("eu", [], "timer");
+    expect(recorded(world, "GATE-ONE-EU")).toEqual([44_500, 49_400]);
   });
 });
 
