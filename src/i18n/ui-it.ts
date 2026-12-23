@@ -11,6 +11,7 @@ export const uiIt: typeof uiEn = {
   },
   delivery: {
     unreached: (names) => `Gli avvisi non arrivano a ${names}`,
+    lost: "Questo dispositivo non riceve più avvisi, si può aggiungere di nuovo con lo stesso nome",
   },
   actions: {
     save: "Salva",

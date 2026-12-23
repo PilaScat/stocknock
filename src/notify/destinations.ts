@@ -6,6 +6,7 @@ import type { FailureKind, Notification, SendResult } from "./message.js";
 import { pushServiceOf, subscriptionSchema, type Subscription, type WebPush } from "./web-push.js";
 
 export type DestinationKind = "apprise" | "device";
+export type DeviceState = "listening" | "gone" | "unknown";
 
 export interface Destination {
   id: number;
@@ -79,17 +80,28 @@ export class Destinations {
     return this.#insert(name, "apprise", url.data);
   }
 
-  addDevice(input: { name: string; subscription: string }): number {
+  addDevice(input: { name: string; subscription: string; previous?: string }): number {
     const name = nameOf(input.name);
-    const subscription = subscriptionIn(input.subscription);
-    const address = JSON.stringify(subscription);
-    const known = this.#rows().find((row) => row.kind === "device" && parseSubscription(row.address).endpoint === subscription.endpoint);
-    if (known) throw new DestinationError("known", `This device is already ${known.name}`);
+    const address = this.#newDeviceAddress(input.subscription);
     const same = this.#named(name);
     if (!same) return this.#insert(name, "device", address);
-    if (!this.#isGone(same.id)) throw nameTaken(name);
+    const isSameDevice = input.previous !== undefined && this.#deviceAt(input.previous)?.id === same.id;
+    if (!isSameDevice && !this.#isGone(same.id)) throw nameTaken(name);
     this.#replace(same.id, address);
     return same.id;
+  }
+
+  deviceState(endpoint: string): DeviceState {
+    const device = this.#deviceAt(endpoint);
+    if (!device) return "unknown";
+    return this.#isGone(device.id) ? "gone" : "listening";
+  }
+
+  renewDevice(input: { endpoint: string; subscription: string }): number {
+    const device = this.#deviceAt(input.endpoint);
+    if (!device) throw new DestinationError("missing", "No device with this subscription");
+    this.#replace(device.id, this.#newDeviceAddress(input.subscription));
+    return device.id;
   }
 
   remove(id: number): void {
@@ -106,6 +118,17 @@ export class Destinations {
       db.prepare("UPDATE destinations SET address = ? WHERE id = ?").run(address, id);
       db.prepare("UPDATE outbox SET next_at = 0, problem = NULL, last_error = NULL WHERE destination_id = ?").run(id);
     });
+  }
+
+  #newDeviceAddress(text: string): string {
+    const subscription = subscriptionIn(text);
+    const known = this.#deviceAt(subscription.endpoint);
+    if (known) throw new DestinationError("known", `This device is already ${known.name}`);
+    return JSON.stringify(subscription);
+  }
+
+  #deviceAt(endpoint: string): Destination | undefined {
+    return this.#rows().find((row) => row.kind === "device" && parseSubscription(row.address).endpoint === endpoint);
   }
 
   #isGone(id: number): boolean {

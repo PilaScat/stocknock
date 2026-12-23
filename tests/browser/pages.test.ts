@@ -126,6 +126,80 @@ describe("alerts on this device", () => {
     expect(await page.run(shown)).toEqual([{ title: message.title, body: message.body, data: { path: message.path } }]);
   });
 
+  describe("already added", () => {
+    const fake = (tokens: string[]) => {
+      const answers = Object.fromEntries(tokens.map((token) => [token, world.pushService.subscription(token)]));
+      return `{
+        const answers = ${JSON.stringify(answers)};
+        const held = () => {
+          const token = localStorage.getItem("fake-token");
+          return token ? { ...answers[token], unsubscribe: async () => localStorage.removeItem("fake-token") } : null;
+        };
+        PushManager.prototype.getSubscription = async () => held();
+        PushManager.prototype.subscribe = async () => {
+          if (!held()) localStorage.setItem("fake-token", localStorage.getItem("fake-next"));
+          return held();
+        };
+      }`;
+    };
+    const hold = (token: string, next = "") => page.run(`localStorage.setItem("fake-token", "${token}"); localStorage.setItem("fake-next", "${next}")`);
+    const stateOf = (token: string) => world.destinations.deviceState(world.pushService.subscription(token).endpoint);
+    const remembered = `localStorage.getItem("stocknock-device")`;
+
+    beforeEach(async () => {
+      await signIn();
+      world.destinations.addDevice({ name: "Phone", subscription: JSON.stringify(world.pushService.subscription("first")) });
+      await page.send("Page.addScriptToEvaluateOnNewDocument", { source: fake(["first", "second"]) });
+      await page.allow("notifications");
+      await page.open(`${base}/settings`);
+      await page.run("navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => true)");
+      await hold("first", "second");
+      await page.open(`${base}/`);
+      await page.until(`${remembered}?.endsWith("/first")`);
+    });
+
+    it("gets a new subscription when the service no longer knows the old one, and the alert that was waiting", async () => {
+      world.pushService.gone.add("first");
+      world.outbox.add([1], { title: "waiting", body: "b" });
+      await world.outbox.deliver();
+      await page.open(`${base}/`);
+      await vi.waitFor(() => expect(world.pushService.received.map(({ token, message }) => [token, message.title])).toEqual([["second", "waiting"]]));
+      await page.until("!document.body.innerText.includes('not reaching')");
+      expect(await page.run(remembered)).toMatch(/second$/);
+    });
+
+    it("gets a new subscription when the browser lost it, before any alert", async () => {
+      await hold("", "second");
+      await page.open(`${base}/`);
+      await vi.waitFor(() => expect([stateOf("first"), stateOf("second")]).toEqual(["unknown", "listening"]));
+      expect(await page.text()).not.toMatch(/not reaching|no longer receives/);
+    });
+
+    it("says that the alerts stopped when it cannot, until the device is added again or deleted", async () => {
+      await hold("", "second");
+      await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `Object.defineProperty(Notification, "permission", { get: () => "denied" })` });
+      await page.open(`${base}/orders/new`);
+      await page.until("document.querySelector('[data-device-lost]').checkVisibility()");
+      expect(await page.text()).toContain("This device no longer receives alerts, it can be added again with the same name");
+      expect(stateOf("first")).toBe("listening");
+
+      await page.submit(pressed("Alert destinations"));
+      expect(await page.address()).toBe("/settings");
+      await page.fill({ "device-name": "Phone" });
+      await page.submit(pressed("Add this device"));
+      expect(await page.text()).toContain("Saved");
+      expect([stateOf("first"), stateOf("second")]).toEqual(["unknown", "listening"]);
+      await page.until(`${remembered}.endsWith("/second")`);
+      expect(await page.text()).not.toContain("no longer receives");
+
+      world.destinations.remove(1);
+      await hold("");
+      await page.open(`${base}/`);
+      await page.until(`${remembered} === null`);
+      expect(await page.text()).not.toContain("no longer receives");
+    });
+  });
+
   it("says what is needed without HTTPS", async () => {
     const plain = base.replace("localhost", "plain-http.test");
     const visit = await browser.page(plain);

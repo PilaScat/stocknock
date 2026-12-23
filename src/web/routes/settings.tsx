@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { Child } from "hono/jsx";
+import { z } from "zod";
 import { MINUTE } from "../../clock.js";
 import { LOCALE_NAMES, copyFor, type Copy } from "../../i18n/index.js";
 import type { Services } from "../../services.js";
@@ -10,13 +11,15 @@ import { MAX_PASSWORD } from "../../access/passwords.js";
 import { DestinationError, MAX_ADDRESS, MAX_DESTINATION_NAME } from "../../notify/destinations.js";
 import type { Failure } from "../../notify/message.js";
 import { Button, Confirm, Field, LinkButton, PageHead, Panel, boxClass, inputClass, linkClass } from "../components.js";
-import { addressOf, attempt, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
+import { addressOf, answerJson, attempt, background, numberParam, page, setFlash, startSession, textOf, type Ctx, type Env } from "../http.js";
 import { ImportForm } from "../parts/import-form.js";
 import { cx, date, type View } from "../view.js";
 import { PasswordFields, passkeyRoutes } from "./access.js";
 
 const FORMATS_PAGE = "https://appriseit.com/services/";
 const MIN_MINUTES = MIN_INTERVAL_MS / MINUTE;
+const deviceSchema = z.object({ endpoint: z.string() });
+const renewalSchema = deviceSchema.extend({ subscription: z.unknown() });
 const listClass = "divide-y";
 const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-2 py-3";
 
@@ -116,6 +119,7 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
         class="mt-3 flex flex-wrap items-end gap-2 border-t pt-6"
       >
         <input type="hidden" name="subscription" />
+        <input type="hidden" name="previous" />
         <Field id="device-name" label={text.deviceName} class="w-full max-w-64">
           <input id="device-name" name="name" required maxlength={MAX_DESTINATION_NAME} autocomplete="off" class={inputClass} />
         </Field>
@@ -230,7 +234,7 @@ function settingsPage(c: Ctx, services: Services) {
 }
 
 export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: boolean): void {
-  const { settings, destinations, passkeys, access, lockout, log } = services;
+  const { settings, destinations, outbox, push, passkeys, access, lockout, log } = services;
 
   app.get("/settings", (c) => settingsPage(c, services));
 
@@ -259,10 +263,24 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
   app.post("/settings/destinations/device", async (c) => {
     const form = await c.req.formData();
     return attempt(c, "/settings", () => {
-      destinations.addDevice({ name: textOf(form, "name"), subscription: textOf(form, "subscription") });
+      destinations.addDevice({ name: textOf(form, "name"), subscription: textOf(form, "subscription"), previous: textOf(form, "previous") });
       setFlash(c, c.get("view").copy.ui.notices.saved);
     });
   });
+
+  app.post("/settings/destinations/device/state", (c) =>
+    answerJson(c, deviceSchema, ({ endpoint }) => ({ state: destinations.deviceState(endpoint), key: push.publicKey() })),
+  );
+
+  app.post("/settings/destinations/device/renew", (c) =>
+    answerJson(c, renewalSchema, ({ endpoint, subscription }) => {
+      const state = destinations.deviceState(endpoint);
+      const destinationId = destinations.renewDevice({ endpoint, subscription: JSON.stringify(subscription) });
+      log.info("device renewed", { destinationId, state });
+      background(services, outbox.deliver());
+      return { ok: true };
+    }),
+  );
 
   app.post("/settings/destinations/:id{[0-9]+}/test", (c) =>
     attempt(c, "/settings", async () => {

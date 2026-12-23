@@ -93,6 +93,20 @@ describe("a device as destination", () => {
     expect(world.pushService.received.map(({ token, message }) => [token, message.title])).toEqual([["new-token", "first"]]);
   });
 
+  it("takes the new subscription of the same device, even before an alert is lost", () => {
+    const [before, after] = [world.pushService.subscription("old-token"), world.pushService.subscription("new-token")];
+    const id = world.destinations.addDevice({ name: "Phone", subscription: subscribed("old-token") });
+    expect(world.destinations.deviceState(before.endpoint)).toBe("listening");
+    expect(world.destinations.renewDevice({ endpoint: before.endpoint, subscription: subscribed("new-token") })).toBe(id);
+    expect([before, after].map(({ endpoint }) => world.destinations.deviceState(endpoint))).toEqual(["unknown", "listening"]);
+    expect(() => world.destinations.renewDevice({ endpoint: before.endpoint, subscription: subscribed("third-token") })).toThrow("No device");
+    const tablet = world.destinations.addDevice({ name: "Tablet", subscription: subscribed("tablet-token") });
+    expect(() => world.destinations.renewDevice({ endpoint: after.endpoint, subscription: subscribed("tablet-token") })).toThrow("already Tablet");
+    expect(() => world.destinations.addDevice({ name: "Tablet", subscription: subscribed("third-token"), previous: after.endpoint })).toThrow("already a destination called Tablet");
+    expect(world.destinations.addDevice({ name: "Phone", subscription: subscribed("third-token"), previous: after.endpoint })).toBe(id);
+    expect(world.destinations.list().map(({ id: known, name }) => [known, name])).toEqual([[id, "Phone"], [tablet, "Tablet"]]);
+  });
+
   it("tries again when the service refuses or does not answer, without its address in the reason", async () => {
     const id = world.destinations.addDevice({ name: "Phone", subscription: subscribed() });
     world.pushService.refusal = { status: 503, text: "later" };
