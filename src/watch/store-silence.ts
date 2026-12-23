@@ -55,6 +55,7 @@ export class StoreSilence {
   #tell(store: StoreId, open: readonly Order[], message: Notification, toldAt: number | null): void {
     const { db, orders, outbox, schedule } = this.#options;
     const destinationIds = new Set(open.flatMap(({ id }) => orders.destinationIds(id)));
+    if (destinationIds.size === 0 && toldAt !== null) return;
     transaction(db, () => {
       outbox.add([...destinationIds], message);
       schedule.told(store, toldAt);
