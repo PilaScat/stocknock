@@ -21,6 +21,7 @@ const MIN_MINUTES = MIN_INTERVAL_MS / MINUTE;
 const deviceSchema = z.object({ endpoint: z.string() });
 const renewalSchema = deviceSchema.extend({ subscription: z.unknown() });
 const listClass = "divide-y";
+const timeClass = cx(boxClass, "w-28 tabular-nums");
 const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-2 py-3";
 
 function SettingsSection({ title, hint, id, children }: { title: string; hint?: Child; id?: string; children: Child }) {
@@ -66,6 +67,7 @@ function failureText({ kind, error }: Failure, { ui }: Copy): string {
 function DestinationsSection({ services, view }: { services: Services; view: View }) {
   const { settings: text, actions, errors } = view.copy.ui;
   const destinations = services.destinations.list();
+  const quietEnd = services.quiet.end();
   const waiting = new Map(services.outbox.waiting().map((item) => [item.destinationId, item]));
   return (
     <SettingsSection
@@ -91,7 +93,11 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
                 <span class="min-w-0 flex-1 basis-52">
                   <span class="block font-medium break-words">{name}</span>
                   {kind === "device" ? <span class="block text-sm text-ink-2">{text.device(address)}</span> : <span class="block font-mono text-[13px] text-ink-2">{address}</span>}
-                  {unsent ? <span class="block text-sm text-danger">{[text.waiting(unsent.messages), unsent.failure && failureText(unsent.failure, view.copy)].filter(Boolean).join(", ")}</span> : null}
+                  {unsent ? (
+                    <span class={cx("block text-sm", unsent.failure ? "text-danger" : "text-ink-2")}>
+                      {[text.waiting(unsent.messages), quietEnd && text.quietUntil(quietEnd), unsent.failure && failureText(unsent.failure, view.copy)].filter(Boolean).join(", ")}
+                    </span>
+                  ) : null}
                 </span>
                 <span class="flex items-center gap-1">
                   <form method="post" action={`/settings/destinations/${id}/test`}>
@@ -141,25 +147,36 @@ function DestinationsSection({ services, view }: { services: Services; view: Vie
   );
 }
 
-function AlertOption({ name, label, checked, children }: { name: string; label: string; checked: boolean; children: Child }) {
+function AlertOption({ name, label, hint, checked, children }: { name: string; label: string; hint: string; checked: boolean; children: Child }) {
   return (
     <div role="group" aria-label={label} class="py-6 first:pt-0">
       <Check name={name} label={label} checked={checked} />
-      <div class="mt-2 flex flex-wrap items-start gap-x-6 gap-y-4 pl-7">{children}</div>
+      <div class="pl-7">
+        <p class="text-sm text-ink-2">{hint}</p>
+        <div class="mt-4 flex flex-wrap gap-4">{children}</div>
+      </div>
     </div>
   );
 }
 
 function AlertOptionsSection({ services, view }: { services: Services; view: View }) {
   const { settings: text, actions } = view.copy.ui;
-  const { storeAlert, storeAlertHours } = services.settings.values();
+  const { storeAlert, storeAlertHours, quietHours, quietFrom, quietTo } = services.settings.values();
   return (
     <SettingsSection id="alert-options" title={text.alertOptions}>
       <form method="post" action="/settings/alerts">
         <div class="divide-y">
-          <AlertOption name="storeAlert" label={text.storeAlert} checked={storeAlert}>
-            <Field id="store-alert-hours" label={text.storeAlertHours} hint={text.storeAlertHint}>
+          <AlertOption name="storeAlert" label={text.storeAlert} hint={text.storeAlertHint} checked={storeAlert}>
+            <Field id="store-alert-hours" label={text.storeAlertHours}>
               <input id="store-alert-hours" name="storeAlertHours" type="number" min={1} max={MAX_STORE_ALERT_HOURS} step={1} required inputmode="numeric" value={String(storeAlertHours)} class={cx(boxClass, "w-28 tabular-nums")} />
+            </Field>
+          </AlertOption>
+          <AlertOption name="quietHours" label={text.quietHours} hint={text.quietHint} checked={quietHours}>
+            <Field id="quiet-from" label={text.quietFrom}>
+              <input id="quiet-from" name="quietFrom" type="time" required value={quietFrom} class={timeClass} />
+            </Field>
+            <Field id="quiet-to" label={text.quietTo}>
+              <input id="quiet-to" name="quietTo" type="time" required value={quietTo} class={timeClass} />
             </Field>
           </AlertOption>
         </div>
@@ -280,9 +297,12 @@ export function settingsRoutes(app: Hono<Env>, services: Services, trustProxy: b
 
   app.post("/settings/alerts", async (c) => {
     const form = await c.req.formData();
+    const { errors, notices } = c.get("view").copy.ui;
+    const [quietFrom, quietTo] = [textOf(form, "quietFrom"), textOf(form, "quietTo")];
     return attempt(c, "/settings", () => {
-      settings.save({ storeAlert: form.has("storeAlert"), storeAlertHours: Number(textOf(form, "storeAlertHours")) });
-      setFlash(c, c.get("view").copy.ui.notices.saved);
+      if (quietFrom === quietTo) return setFlash(c, errors.sameTimes, "danger");
+      settings.save({ storeAlert: form.has("storeAlert"), storeAlertHours: Number(textOf(form, "storeAlertHours")), quietHours: form.has("quietHours"), quietFrom, quietTo });
+      setFlash(c, notices.saved);
     });
   });
 

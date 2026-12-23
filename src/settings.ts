@@ -12,6 +12,8 @@ export const MAX_STORE_ALERT_HOURS = 7 * 24;
 export const AUTOMATIC = "automatic";
 export const LANGUAGE_CHOICES = [AUTOMATIC, ...LOCALES] as const;
 
+const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
 const settingsSchema = z.object({
   language: z.enum(LANGUAGE_CHOICES).catch(AUTOMATIC),
   intervalMinutes: z.coerce
@@ -22,6 +24,9 @@ const settingsSchema = z.object({
     .catch(DEFAULT_INTERVAL_MS / MINUTE),
   storeAlert: z.stringbool().catch(false),
   storeAlertHours: z.coerce.number().int().min(1).max(MAX_STORE_ALERT_HOURS).catch(DEFAULT_STORE_ALERT_HOURS),
+  quietHours: z.stringbool().catch(false),
+  quietFrom: timeOfDay.catch("22:00"),
+  quietTo: timeOfDay.catch("08:00"),
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
@@ -32,6 +37,9 @@ export const settingsInput = z
     intervalMinutes: z.number().int().min(MIN_INTERVAL_MS / MINUTE).max(MAX_INTERVAL_MINUTES),
     storeAlert: z.boolean(),
     storeAlertHours: z.number().int().min(1).max(MAX_STORE_ALERT_HOURS),
+    quietHours: z.boolean(),
+    quietFrom: timeOfDay,
+    quietTo: timeOfDay,
   })
   .partial();
 

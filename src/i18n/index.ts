@@ -54,6 +54,10 @@ export function dayOf(at: number, timeZone?: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
 
+export function timeOf(at: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+}
+
 function dayFormat(locale: Locale, timeZone?: string): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat(INTL_LOCALES[locale], { timeZone, day: "numeric", month: "short", year: "numeric" });
 }

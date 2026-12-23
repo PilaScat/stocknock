@@ -138,6 +138,77 @@ describe("settings", () => {
   });
 });
 
+describe("quiet hours", () => {
+  let world: World;
+  let phone: number;
+
+  const at = (iso: string) => (world.clock.time = Date.parse(iso));
+  const titles = () => world.notifier.sent.map(({ title }) => title);
+
+  beforeEach(async () => {
+    world = createWorld();
+    phone = await world.destinations.add({ name: "Phone", url: "json://phone.test" });
+    world.settings.save({ quietHours: true });
+  });
+
+  it("are off until they are turned on", async () => {
+    world.settings.save({ quietHours: false });
+    expect(createWorld().settings.values()).toMatchObject({ quietHours: false, quietFrom: "22:00", quietTo: "08:00" });
+    at("2026-12-22T23:00:00Z");
+    expect(world.quiet.end()).toBeNull();
+    world.outbox.add([phone], { title: "night", body: "" });
+    await world.outbox.deliver();
+    expect(titles()).toEqual(["night"]);
+  });
+
+  it("go past midnight in local time, also when the clock changes", () => {
+    for (const [iso, isQuiet] of [
+      ["2026-12-22T20:59:00Z", false],
+      ["2026-12-22T21:00:00Z", true],
+      ["2026-12-22T23:00:00Z", true],
+      ["2026-12-23T06:59:00Z", true],
+      ["2026-12-23T07:00:00Z", false],
+      ["2027-03-28T05:59:00Z", true],
+      ["2027-03-28T06:00:00Z", false],
+      ["2026-10-25T06:59:00Z", true],
+      ["2026-10-25T07:00:00Z", false],
+    ] as const) {
+      at(iso);
+      expect(world.quiet.end(), iso).toBe(isQuiet ? "08:00" : null);
+    }
+    world.settings.save({ quietFrom: "13:00", quietTo: "15:30" });
+    at("2026-12-23T12:00:00Z");
+    expect(world.quiet.end()).toBe("15:30");
+    at("2026-12-23T23:30:00Z");
+    expect(world.quiet.end()).toBeNull();
+  });
+
+  it("keep every message, then send them in order without counting an attempt", async () => {
+    at("2026-12-22T21:30:00Z");
+    for (const title of ["first", "second"]) world.outbox.add([phone], { title, body: "" });
+    await world.outbox.deliver();
+    expect(world.outbox.waiting()).toEqual([{ destinationId: phone, messages: 2, attempts: 0, failure: null }]);
+    expect(await world.destinations.sendTest(phone, "en")).toEqual({ ok: true });
+    expect(titles()).toEqual(["Stocknock: test message"]);
+    at("2026-12-23T07:00:00Z");
+    await world.watcher.tick();
+    expect(titles().slice(1)).toEqual(["first", "second"]);
+  });
+
+  it("stop the messages also halfway through", async () => {
+    at("2026-12-22T20:59:50Z");
+    for (const title of ["first", "second"]) world.outbox.add([phone], { title, body: "" });
+    const send = world.notifier.send.bind(world.notifier);
+    world.notifier.send = (url, message) => {
+      world.clock.advance(MINUTE);
+      return send(url, message);
+    };
+    await world.outbox.deliver();
+    expect(titles()).toEqual(["first"]);
+    expect(world.outbox.waiting()).toMatchObject([{ messages: 1 }]);
+  });
+});
+
 describe("status API", () => {
   it("answers only with the key, in either header", async () => {
     const world = createWorld();

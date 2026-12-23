@@ -3,12 +3,14 @@ import type { Database } from "../db/database.js";
 import type { Logger } from "../log.js";
 import type { Destinations } from "./destinations.js";
 import { FAILURE_KINDS, type Failure, type Notification } from "./message.js";
+import type { QuietHours } from "./quiet.js";
 
 const LONGEST_WAIT_MS = HOUR;
 
 export interface OutboxOptions {
   db: Database;
   destinations: Destinations;
+  quiet: QuietHours;
   clock: Clock;
   log: Logger;
 }
@@ -78,8 +80,10 @@ export class Outbox {
   }
 
   #next(destinationId: number): Message | null {
-    const row = this.#options.db.prepare("SELECT * FROM outbox WHERE destination_id = ? ORDER BY id LIMIT 1").get(destinationId);
-    if (!row || Number(row.next_at) > this.#options.clock.now()) return null;
+    const { db, clock, quiet } = this.#options;
+    if (quiet.end() !== null) return null;
+    const row = db.prepare("SELECT * FROM outbox WHERE destination_id = ? ORDER BY id LIMIT 1").get(destinationId);
+    if (!row || Number(row.next_at) > clock.now()) return null;
     return { id: Number(row.id), title: String(row.title), body: String(row.body), ...(row.path === null ? {} : { path: String(row.path) }), attempts: Number(row.attempts) };
   }
 

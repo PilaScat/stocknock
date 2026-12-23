@@ -7,6 +7,7 @@ import { createLogger, type Logger } from "./log.js";
 import type { Notifier } from "./notify/apprise.js";
 import { Destinations } from "./notify/destinations.js";
 import { Outbox } from "./notify/outbox.js";
+import { QuietHours } from "./notify/quiet.js";
 import { WebPush } from "./notify/web-push.js";
 import { Carts } from "./orders/carts.js";
 import { Orders } from "./orders/orders.js";
@@ -51,6 +52,7 @@ export interface Services {
   carts: Carts;
   push: WebPush;
   destinations: Destinations;
+  quiet: QuietHours;
   outbox: Outbox;
   watcher: Watcher;
   log: Logger;
@@ -74,9 +76,10 @@ export function createServices(options: ServicesOptions): Services {
   const tax = new TaxRates({ db, reader, schedule, clock });
   const orders = new Orders({ db, catalog, tax, clock });
   const carts = new Carts({ client, schedule, clock, log });
-  const outbox = new Outbox({ db, destinations, clock, log });
+  const quiet = new QuietHours({ settings, clock, timeZone });
+  const outbox = new Outbox({ db, destinations, quiet, clock, log });
   const watch = new OrderWatch({ db, orders, schedule, outbox, clock, locale: () => settings.alertLocale(), timeZone });
   const silence = new StoreSilence({ db, orders, schedule, settings, outbox, clock, timeZone });
   const watcher = new Watcher({ orders, sync, schedule, tax, watch, silence, outbox, clock, log });
-  return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, push, destinations, outbox, watcher, log };
+  return { db, clock, timeZone, access, lockout, passkeys, updates, version, settings, catalog, schedule, sync, tax, orders, carts, push, destinations, quiet, outbox, watcher, log };
 }
