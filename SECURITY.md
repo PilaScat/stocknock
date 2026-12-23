@@ -25,13 +25,15 @@ first answer arrives within 7 days.
 
 - the app and the Docker image `ghcr.io/pilascat/stocknock`;
 - password, passkeys, sessions and the key of the status API;
+- the shared pages, and what they show beyond the order they belong to;
 - the handling of the addresses of the alert destinations and of the devices;
 - the calls to the store, to GitHub, to the push services of the browsers and, through Apprise, to the services of the destinations.
 
-Two known limits, not vulnerabilities:
+Three known limits, not vulnerabilities:
 
 - until the password is created, whoever reaches the port can create it;
-- whoever has signed in can add a destination and make the container call any host it sees, those of the local network included.
+- whoever has signed in can add a destination and make the container call any host it sees, those of the local network included;
+- whoever has the link of a shared page reads that order without signing in, until the page is deleted.
 
 Problems of Apprise go to [its project](https://github.com/caronc/apprise/security). The store does not belong to this project: its problems must be reported to Ubiquiti.
 
