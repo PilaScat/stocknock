@@ -269,6 +269,8 @@ describe("order pages", () => {
     expect(body).toMatch(/data-tip="€42\.00, 25 Dec 2026 to 26 Dec 2026"/);
     await set("EYE-T-B", 18_900);
     expect((await visitor.get(`/orders/${id}`)).text).toContain("2 Eye Turret, Black Lowest €179.00 Highest €189.00 Today €189.00");
+    await set("EYE-T-B", 0);
+    expect((await visitor.get(`/orders/${id}`)).text).toContain("2 Eye Turret, Black Lowest €179.00 Highest €189.00 Today –");
     world.orders.purchase(id);
     expect((await visitor.get(`/orders/${id}`)).text).not.toContain("Price changes");
   });

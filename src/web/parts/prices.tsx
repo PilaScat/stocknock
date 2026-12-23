@@ -1,7 +1,7 @@
 import { choiceName, priceBasis } from "../../orders/labels.js";
 import type { Order } from "../../orders/model.js";
 import type { OrderSummary } from "../../orders/summary.js";
-import type { Catalog, PricePoint } from "../../store/catalog.js";
+import { unitPrice, type Catalog, type PricePoint } from "../../store/catalog.js";
 import { linkClass } from "../components.js";
 import { date, money, type View } from "../view.js";
 
@@ -16,7 +16,7 @@ interface Scale {
 }
 
 function Steps({ name, points, scale: { from, now, label } }: { name: string; points: readonly PricePoint[]; scale: Scale }) {
-  const share = (ms: number) => `${((ms / (now - from)) * 100).toFixed(3)}%`;
+  const percent = (ms: number) => `${((ms / (now - from)) * 100).toFixed(3)}%`;
   const prices = points.map(({ price }) => price);
   const [lowest, highest] = [Math.min(...prices), Math.max(...prices)];
   const y = (price: number) => (HEIGHT - MARGIN - ((price - lowest) / (highest - lowest)) * (HEIGHT - 2 * MARGIN)).toFixed(1);
@@ -25,12 +25,12 @@ function Steps({ name, points, scale: { from, now, label } }: { name: string; po
     <svg width="100%" height={HEIGHT} role="img" aria-label={name} class="block">
       {steps.map(({ at, end, price, next }) => (
         <>
-          <line class="price-step" x1={share(at - from)} x2={share(end - from)} y1={y(price)} y2={y(price)} />
-          {next === undefined ? null : <line class="price-step" x1={share(end - from)} x2={share(end - from)} y1={y(price)} y2={y(next)} />}
+          <line class="price-step" x1={percent(at - from)} x2={percent(end - from)} y1={y(price)} y2={y(price)} />
+          {next === undefined ? null : <line class="price-step" x1={percent(end - from)} x2={percent(end - from)} y1={y(price)} y2={y(next)} />}
         </>
       ))}
       {steps.map(({ at, end, price }) => (
-        <rect class="span-hit" x={share(at - from)} width={share(end - at)} y="0" height={HEIGHT} data-tip={label(price, at, end)} />
+        <rect class="span-hit" x={percent(at - from)} width={percent(end - at)} y="0" height={HEIGHT} data-tip={label(price, at, end)} />
       ))}
     </svg>
   );
@@ -38,7 +38,7 @@ function Steps({ name, points, scale: { from, now, label } }: { name: string; po
 
 export function PriceChanges({ order, summary, catalog, view }: { order: Order; summary: OrderSummary; catalog: Catalog; view: View }) {
   const { prices, timeline, order: text } = view.copy.ui;
-  const items = summary.lines.map(({ pick }, index) => ({ name: choiceName(pick), position: index + 1, points: catalog.priceHistory(order.store, pick.sku) }));
+  const items = summary.lines.map(({ pick }, index) => ({ name: choiceName(pick), position: index + 1, today: pick.entry && unitPrice(pick.entry), points: catalog.priceHistory(order.store, pick.sku) }));
   const changed = items.filter(({ points }) => points.length > 1);
   const from = Math.min(...items.flatMap(({ points }) => points[0]?.at ?? []));
   const amount = (price: number) => money(view, price, summary.currency);
@@ -64,12 +64,12 @@ export function PriceChanges({ order, summary, catalog, view }: { order: Order; 
                 {label}
               </span>
             ))}
-            {changed.map(({ name, position, points }) => {
+            {changed.map(({ name, position, today, points }) => {
               const seen = points.map(({ price }) => price);
               const figures = [
                 [prices.lowest, Math.min(...seen)],
                 [prices.highest, Math.max(...seen)],
-                [prices.today, seen.at(-1) ?? 0],
+                [prices.today, today],
               ] as const;
               return (
                 <>
@@ -82,7 +82,7 @@ export function PriceChanges({ order, summary, catalog, view }: { order: Order; 
                     {figures.map(([label, price]) => (
                       <div class="md:text-right">
                         <dt class="text-sm text-ink-2 md:sr-only">{label}</dt>
-                        <dd class={figureClass}>{amount(price)}</dd>
+                        <dd class={figureClass}>{price === null ? "–" : amount(price)}</dd>
                       </div>
                     ))}
                   </dl>
