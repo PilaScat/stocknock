@@ -291,11 +291,10 @@ function settingsPage(c: Ctx, services: Services) {
         <SharedPagesSection services={services} view={view} />
         <AccessSection services={services} view={view} />
         <StatusSection services={services} view={view} />
-        <SettingsSection title={text.exportAll}>
-          <LinkButton href="/export" icon="download" label={order.export} />
-        </SettingsSection>
-        <SettingsSection title={form.import} hint={form.importHint}>
-          <ImportForm view={view} back="/settings" />
+        <SettingsSection title={text.transfer} hint={form.importHint}>
+          <ImportForm view={view} back="/settings">
+            <LinkButton href="/export" icon="download" label={order.export} />
+          </ImportForm>
         </SettingsSection>
       </div>
     </>,

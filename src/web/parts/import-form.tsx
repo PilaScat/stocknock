@@ -1,7 +1,8 @@
+import type { Child } from "hono/jsx";
 import { Button } from "../components.js";
 import type { View } from "../view.js";
 
-export function ImportForm({ view, back }: { view: View; back: string }) {
+export function ImportForm({ view, back, children }: { view: View; back: string; children?: Child }) {
   const { form } = view.copy.ui;
   return (
     <form method="post" action="/orders/import" enctype="multipart/form-data" class="flex flex-wrap gap-2">
@@ -25,6 +26,7 @@ export function ImportForm({ view, back }: { view: View; back: string }) {
         </span>
       </div>
       <Button icon="upload" label={form.importAction} />
+      {children}
     </form>
   );
 }
