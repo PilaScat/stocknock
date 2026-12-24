@@ -2,6 +2,12 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
+## v2026.12.6
+
+- **Archiving an order deletes its shared page.** Reopening the order does not bring the link back.
+- **The items of a new order are checked at once.** An order still empty could use up the check, and its first items kept old data for up to a whole interval.
+- **Import and export are on one line** in Settings, and the import of "New order" has the same layout.
+
 ## v2026.12.5
 
 This version changes the database: going back to v2026.12.4 needs a copy of the data folder made before the update.
