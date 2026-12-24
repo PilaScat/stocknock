@@ -278,7 +278,7 @@ function StatusSection({ services, view }: { services: Services; view: View }) {
 
 function settingsPage(c: Ctx, services: Services) {
   const view = c.get("view");
-  const { settings: text } = view.copy.ui;
+  const { settings: text, form, order } = view.copy.ui;
   return page(
     c,
     { title: text.title, section: "settings" },
@@ -291,11 +291,11 @@ function settingsPage(c: Ctx, services: Services) {
         <SharedPagesSection services={services} view={view} />
         <AccessSection services={services} view={view} />
         <StatusSection services={services} view={view} />
-        <SettingsSection title={text.transfer}>
-          <div class="flex flex-col items-start gap-6">
-            <LinkButton href="/export" icon="download" label={text.exportAll} />
-            <ImportForm view={view} back="/settings" />
-          </div>
+        <SettingsSection title={text.exportAll}>
+          <LinkButton href="/export" icon="download" label={order.export} />
+        </SettingsSection>
+        <SettingsSection title={form.import} hint={form.importHint}>
+          <ImportForm view={view} back="/settings" />
         </SettingsSection>
       </div>
     </>,
