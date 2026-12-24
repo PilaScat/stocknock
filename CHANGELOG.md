@@ -2,6 +2,10 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
+## v2026.12.7
+
+- **Alerts on a device no longer wait for the connection to Stocknock.** The browser loaded the icon from the app before showing an alert, so a phone that was asleep and reached Stocknock through a VPN could show it late. The icon is now kept on the device. To get the change, open Stocknock once on each device that receives alerts.
+
 ## v2026.12.6
 
 - **Archiving an order deletes its shared page.** Reopening the order does not bring the link back.
