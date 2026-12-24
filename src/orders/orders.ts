@@ -183,6 +183,7 @@ export class Orders {
       const order = this.get(id);
       if (order.state !== "purchased") throw new OrderError("notPurchased", "Only a purchased order can be archived");
       this.#db.prepare("UPDATE orders SET state = 'archived' WHERE id = ?").run(id);
+      this.#db.prepare("DELETE FROM shared_pages WHERE order_id = ?").run(id);
       return this.get(id);
     });
   }
