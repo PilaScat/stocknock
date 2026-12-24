@@ -26,7 +26,7 @@
 - **Bought in one go or in several**: what was bought keeps its prices, the rest stays open with its alerts, and the total of the whole order stays in sight.
 - **Totals** with the memory surcharge and with or without VAT, at the rate of the country chosen.
 - **Message for the client**: items, links and total, ready to send, with a link to the cart already filled.
-- **Shared page**, order by order: whoever has the link sees state, items and, if wanted, prices with VAT, without it or both, without signing in and without changing anything. It updates by itself ([ways to publish it](docs/operations.md#shared-pages)).
+- **Shared page**, order by order: whoever has the link sees state, items and, if wanted, prices with VAT, without it or both, and can open the cart, without signing in and without changing anything. It updates by itself ([ways to publish it](docs/operations.md#shared-pages)).
 - **Availability of the last 30 days** and **price changes**, item by item, with the lowest and highest price seen.
 - **Europe, United States, United Kingdom and Canada**, with items added from a search, from pasted links and SKUs or from a file.
 - **Gentle on the store**: few requests, never two checks of the same store within five minutes, and longer waits when the store refuses.
@@ -38,7 +38,7 @@
   <img src="docs/img/orders.png" width="49%" alt="Three open orders, one with everything available">
   <img src="docs/img/order.png" width="49%" alt="An order, with a port for each item">
   <img src="docs/img/history.png" width="49%" alt="The availability of the last 30 days and the price changes of an order">
-  <img src="docs/img/share.png" width="49%" alt="The message for the client, with the link to the cart">
+  <img src="docs/img/share.png" width="49%" alt="Share: one choice of prices for the shared page and for the message">
 </p>
 
 <p align="center">Orders and products in these images are invented.</p>
@@ -146,7 +146,7 @@ Everything else is in Settings.
 - The store does not say how many pieces are left: "available" does not promise the quantity.
 - A return shorter than the time between two checks can be missed. The time is 15 minutes, and 5 at least.
 - The app reads the pages of the store, which are not an official API and can change without notice. When a page cannot be read, the app says so and never takes its items for sold out. An alert for a store that stays unreadable for hours can be turned on in Settings.
-- The link to the cart uses an internal API of the store and can stop working. The message is then sent without it.
+- The link to the cart uses an internal API of the store and can stop working. The message is then sent without it, and the shared page says so.
 - Buying stays manual.
 - Alerts on the iPhone need iOS 16.4 and the app on the Home screen.
 
