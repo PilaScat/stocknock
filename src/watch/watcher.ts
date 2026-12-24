@@ -67,7 +67,7 @@ export class Watcher {
     const open = orders.openIn(store);
     const tracked = open.flatMap(({ items }) => items.flatMap(({ choices }) => choices.map(({ sku }) => sku)));
     const report = await sync.round(store, [...new Set(tracked)], reason);
-    if (report.outcome === "waiting") return report;
+    if (report.outcome === "waiting" || report.outcome === "idle") return report;
     if (report.outcome === "read" || report.outcome === "partial") {
       const countries = new Set(open.flatMap(({ country }) => country ?? []));
       for (const country of countries) await tax.refresh(store, country);

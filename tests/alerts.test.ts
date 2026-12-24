@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { DAY } from "../src/clock.js";
+import { DAY, HOUR } from "../src/clock.js";
 import { createWorld, type World } from "./support/world.js";
 
 const one = (sku: string) => ({ choices: [{ sku }] });
@@ -277,6 +277,17 @@ describe("watcher", () => {
     expect(asked()).toBe(1);
     for (let round = 0; round < 4; round += 1) await world.next();
     expect(asked()).toBe(2);
+  });
+
+  it("leaves the first check to the first item of a new order", async () => {
+    world.clock.advance(HOUR);
+    const { id } = world.order([]);
+    world.store.requests.length = 0;
+    await world.watcher.tick();
+    expect(world.store.requests).toHaveLength(0);
+    world.orders.addItems(id, [one("DOOR-S-EU")]);
+    await world.watcher.tick();
+    expect(world.store.requests).toHaveLength(1);
   });
 
   it("logs a failure and goes on with the other stores", async () => {

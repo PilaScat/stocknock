@@ -10,6 +10,7 @@ import { UNLISTED } from "./status.js";
 
 export type RoundReport =
   | { outcome: "waiting"; at: number }
+  | { outcome: "idle" }
   | { outcome: "read"; fresh: number; unchanged: number }
   | { outcome: "partial"; fresh: number; unchanged: number; unread: PagePath[] }
   | { outcome: "refused" | "unreachable"; message: string };
@@ -47,6 +48,7 @@ export class StoreSync {
   }
 
   async round(store: StoreId, tracked: readonly string[], reason: RoundReason): Promise<RoundReport> {
+    if (tracked.length === 0 && this.#isCatalogRead(store)) return { outcome: "idle" };
     const claim = this.#schedule.claim(store, reason);
     if (!claim.granted) return { outcome: "waiting", at: claim.at };
     const tally: Tally = { fresh: 0, unchanged: 0, unread: [], needed: new Set(), gone: new Set(), error: null };
@@ -63,6 +65,16 @@ export class StoreSync {
     this.#schedule.succeeded(store, { unread: error, pages: fresh + unchanged });
     this.#log.info("round read", { store, reason, fresh, unchanged, unread });
     return unread.length === 0 ? { outcome: "read", fresh, unchanged } : { outcome: "partial", fresh, unchanged, unread };
+  }
+
+  #isCatalogRead(store: StoreId): boolean {
+    return this.#dueCategories(store).due.length === 0;
+  }
+
+  #dueCategories(store: StoreId): { isFull: boolean; due: readonly PagePath[] } {
+    const { catalogReadAt } = this.#schedule.state(store);
+    if (catalogReadAt === null || this.#clock.now() - catalogReadAt >= DAY) return { isFull: true, due: CATEGORY_PATHS };
+    return { isFull: false, due: this.#catalog.notReadSince(store, CATEGORY_PATHS, catalogReadAt) };
   }
 
   #noteOutcome(store: StoreId, { fresh, unchanged, unread, needed, gone }: Tally): void {
@@ -83,9 +95,7 @@ export class StoreSync {
 
   async #readCategories(store: StoreId, tracked: readonly string[], tally: Tally): Promise<boolean> {
     const now = this.#clock.now();
-    const { catalogReadAt } = this.#schedule.state(store);
-    const isFull = catalogReadAt === null || now - catalogReadAt >= DAY;
-    const due = isFull ? CATEGORY_PATHS : this.#catalog.notReadSince(store, CATEGORY_PATHS, catalogReadAt);
+    const { isFull, due } = this.#dueCategories(store);
     tally.needed = new Set(this.#catalog.pagesFor(store, tracked));
     for (const path of new Set([...due, ...tally.needed])) await this.#readPage(store, path, tally);
     if (!isFull || tally.fresh + tally.unchanged === 0) return false;

@@ -175,9 +175,19 @@ describe("store rounds", () => {
 
   it("does not call a round that asked for nothing a read", async () => {
     const readAt = world.schedule.state("eu").lastReadAt;
-    expect(await nextRound(world, [])).toEqual({ outcome: "read", fresh: 0, unchanged: 0 });
+    expect(await nextRound(world, ["NOT-THERE"])).toEqual({ outcome: "read", fresh: 0, unchanged: 0 });
     expect(world.store.requests).toEqual([]);
     expect(world.schedule.state("eu").lastReadAt).toBe(readAt);
+  });
+
+  it("keeps its turn while there is nothing to read, and still reads a catalogue a day old", async () => {
+    const before = world.schedule.state("eu");
+    expect(await nextRound(world, [])).toEqual({ outcome: "idle" });
+    expect(world.schedule.state("eu")).toEqual(before);
+    expect((await world.sync.round("eu", TRACKED, "timer")).outcome).toBe("read");
+    world.clock.time += DAY;
+    expect((await nextRound(world, [])).outcome).toBe("read");
+    expect(world.store.paths()).toEqual([...CATEGORY_PATHS]);
   });
 
   it("keeps the normal pace when the network is down", async () => {
