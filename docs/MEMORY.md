@@ -111,4 +111,5 @@ Measured on 22/12/2026 on the four stores.
 - Optional items are in the total, and the message for the client says so.
 - Discounts for quantity are not worked out.
 - The history keeps the changes of availability and of price of every SKU that is read, and never expires. The store does not tell old prices, so theirs starts with the update to this version. They are unit prices without VAT, with the memory surcharge; a page without a price adds nothing.
+- **`.bestpractices.json`** holds the answers for the OpenSSF Best Practices badge: [bestpractices.dev](https://www.bestpractices.dev) reads it from `main` and proposes them in its form, where they are checked and saved. When one stops being true, it changes here first, then there with "Save (and continue)".
 - **TypeScript stays on 6.0**: `typescript-eslint` 8 does not accept 6.1, and `tests/guards.test.ts` uses the compiler API.
