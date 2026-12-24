@@ -18,6 +18,9 @@ writeFileSync(join(out, "app.css"), css);
 
 cpSync(join(web, "public"), out, { recursive: true });
 cpSync(join(root, "assets"), out, { recursive: true });
+const embedded = (name) => `data:image/png;base64,${readFileSync(join(root, "assets", name)).toString("base64")}`;
+const worker = readFileSync(join(web, "public", "sw.js"), "utf8").replace(/\/assets\/([\w-]+\.png)/g, (_, name) => embedded(name));
+writeFileSync(join(out, "sw.js"), worker);
 cpSync(join(sans, "files", "ibm-plex-sans-latin-wght-normal.woff2"), join(out, "plex-sans-latin.woff2"));
 cpSync(join(sans, "files", "ibm-plex-sans-latin-ext-wght-normal.woff2"), join(out, "plex-sans-latin-ext.woff2"));
 for (const weight of [400, 500]) cpSync(join(mono, "files", `ibm-plex-mono-latin-${weight}-normal.woff2`), join(out, `plex-mono-latin-${weight}.woff2`));
