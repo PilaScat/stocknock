@@ -273,7 +273,7 @@ export const uiEn = {
     key: "Key",
     renew: "New key",
     renewHint: "The old one stops working at once",
-    exportAll: "Export all orders",
+    transfer: "Import and export orders",
   },
   notices: {
     saved: "Saved",

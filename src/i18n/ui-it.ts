@@ -275,7 +275,7 @@ export const uiIt: typeof uiEn = {
     key: "Chiave",
     renew: "Nuova chiave",
     renewHint: "La vecchia smette subito di funzionare",
-    exportAll: "Esporta gli ordini",
+    transfer: "Importa ed esporta ordini",
   },
   notices: {
     saved: "Salvato",
