@@ -26,7 +26,7 @@
 - **Acquistato in una volta o in più volte**: quello che è stato acquistato tiene i suoi prezzi, il resto rimane aperto con i suoi avvisi, e il totale dell'ordine intero resta in vista.
 - **Totali** con il sovrapprezzo memoria e con o senza IVA, all'aliquota del Paese scelto.
 - **Messaggio per il cliente**: articoli, link e totale, pronto da inviare, con un link al carrello già pieno.
-- **Pagina condivisa**, ordine per ordine: chi ha il link vede stato, articoli e, se si vuole, prezzi con IVA, senza o tutti e due, senza accedere e senza poter cambiare niente. Si aggiorna da sola ([come pubblicarla](docs/operations.md#shared-pages)).
+- **Pagina condivisa**, ordine per ordine: chi ha il link vede stato, articoli e, se si vuole, prezzi con IVA, senza o tutti e due, e può aprire il carrello, senza accedere e senza poter cambiare niente. Si aggiorna da sola ([come pubblicarla](docs/operations.md#shared-pages)).
 - **Disponibilità degli ultimi 30 giorni** e **variazioni di prezzo**, articolo per articolo, col prezzo più basso e il più alto visti.
 - **Europa, Stati Uniti, Regno Unito e Canada**, con gli articoli aggiunti da una ricerca, da link e SKU incollati o da un file.
 - **Leggera sullo store**: poche richieste, mai due controlli dello stesso store entro cinque minuti, e attese più lunghe quando lo store rifiuta.
@@ -38,7 +38,7 @@
   <img src="docs/img/orders.png" width="49%" alt="Tre ordini aperti, uno con tutto disponibile">
   <img src="docs/img/order.png" width="49%" alt="Un ordine, con una porta per ogni articolo">
   <img src="docs/img/history.png" width="49%" alt="La disponibilità degli ultimi 30 giorni e le variazioni di prezzo di un ordine">
-  <img src="docs/img/share.png" width="49%" alt="Il messaggio per il cliente, con il link al carrello">
+  <img src="docs/img/share.png" width="49%" alt="Condividi: una scelta sola dei prezzi per la pagina condivisa e per il messaggio">
 </p>
 
 <p align="center">Ordini e prodotti di queste immagini sono inventati.</p>
@@ -146,7 +146,7 @@ Tutto il resto è nelle Impostazioni.
 - Lo store non dice quanti pezzi restano: "disponibile" non garantisce la quantità.
 - Un rientro più breve del tempo fra due controlli può sfuggire. Il tempo è di 15 minuti, e almeno 5.
 - L'app legge le pagine dello store, che non sono un'API ufficiale e possono cambiare senza preavviso. Quando una pagina non si legge, l'app lo dice e non dà mai per esauriti i suoi articoli. In Impostazioni si può accendere un avviso per lo store che resta illeggibile per ore.
-- Il link al carrello usa un'API interna dello store e può smettere di funzionare. In quel caso il messaggio parte senza.
+- Il link al carrello usa un'API interna dello store e può smettere di funzionare. In quel caso il messaggio parte senza, e la pagina condivisa lo dice.
 - L'acquisto resta a mano.
 - Gli avvisi su iPhone richiedono iOS 16.4 e l'app nella schermata Home.
 

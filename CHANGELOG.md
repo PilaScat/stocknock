@@ -8,7 +8,9 @@ This version changes the database: going back to v2026.12.4 needs a copy of the 
 
 - **The shared page has a new layout**: state and totals first, then the items under their state, with what is missing on top. What was already bought is listed item by item, without the availability of today.
 - **The shared page updates by itself** while it is open.
-- **Prices with and without VAT together** on the shared page, with the VAT between the two totals. It is the first choice for a new link of an order with VAT; existing links keep theirs.
+- **The shared page opens the cart**, while the order is open and something is available.
+- **Prices with and without VAT together**, on the shared page and in the message. It is the first choice for an order with VAT; existing links keep theirs.
+- **Share has one choice of prices**, for the shared page and for the message, then the link and the text to copy. A new choice applies at once to a link already sent.
 
 ## v2026.12.4
 

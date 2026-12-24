@@ -35,7 +35,7 @@ Measured on 22/12/2026 on the four stores.
 - **Whoever opens the link gets a copy of the cart**, under a new id, so nobody sees the email or the address typed by someone else.
 - **The link opens the payment page**, and there the site itself holds the items for about seven minutes. The app never asks for that hold.
 - **Only what is in stock goes in.** The message names what is left out, also when the store puts in fewer pieces than asked.
-- **A cart is created when the order is shared, never in a round.** It is used again for an hour if the contents are the same, so changing the prices in the preview does not create another one. It was still good after eight hours; how long it lasts was not measured.
+- **A cart is created when Share is opened or when the cart of a shared page is, never in a round.** It is used again for an hour if the contents are the same, by the message and by the page, so changing the prices in the preview does not create another one. A failure is kept for five minutes: whoever has the link of a page cannot make the app insist with the store. It was still good after eight hours; how long it lasts was not measured.
 - **If the store refuses or changes this API**, the message goes without the link, and the rounds do not slow down for it.
 
 ## Orders and alerts
@@ -74,6 +74,8 @@ Measured on 22/12/2026 on the four stores.
 - **A lost password** is replaced with `docker exec stocknock node dist/reset-password.js`, which prints a new one and closes every session. Changing it from Settings closes the other sessions too.
 - **A shared page never sees the session** (`routes/shared.tsx`): its routes come before the view and the sign-in, and it has its own render, also for its 404 and its failures. So it is the same page for everyone. Its code is 24 random bytes, in clear text in the database because Share shows it again, masked in the log and left out of the export.
 - **A shared page is written for who receives it** (`parts/shared-sheet.tsx`), so it does not reuse the parts of the order page: totals come first, items are under their state with what is missing on top, and what was bought shows no availability, because the store of today says nothing about it. Accepted variants and quantity discounts stay in the app.
+- **The cart of a shared page is a link, not a form**: `form-action 'self'` stops a form that is redirected to the store.
+- **Share has one choice of prices**, for the message and for the shared page. With a link already made, a new choice is saved at once, together with the message it prepares. When the rate is not known the page falls back to prices without VAT, but the choice saved stays.
 - **A shared page refreshes by asking for itself again** (`shared.js`) and compares the answer with the last one received, not with the screen, which a browser extension may have changed. An answer without `data-live`, like a failure or the challenge page of a proxy, leaves the last good state on screen. A 404 ends it.
 - **A shared order left without items keeps its Share button**: otherwise its link could not be deleted.
 - **Session and challenge cookies** are `Secure` when the page was opened over HTTPS, seen from `Origin` or `X-Forwarded-Proto`. A form from another site is refused by `hono/csrf`; behind an HTTPS proxy it passes thanks to `Sec-Fetch-Site`.
