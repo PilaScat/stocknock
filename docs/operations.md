@@ -38,7 +38,7 @@ tailscale serve --bg 8791
 
 ## Shared pages
 
-Share, in an order, creates the link of a read-only page. It works for whoever can reach the app, until it is deleted there or the order is deleted. There are three ways to use it:
+Share, in an order, creates the link of a read-only page. It works for whoever can reach the app, until it is deleted there, or the order is archived or deleted. There are three ways to use it:
 
 | Who opens the links | What is needed |
 |---|---|

@@ -18,7 +18,7 @@ Measured on 22/12/2026. None of this is an official API.
 
 ## Reading without disturbing the store
 
-- **The five minutes hold everywhere.** The time of the next round is in the database and is claimed before the first request, so a restart, a crash halfway or "Check now" cannot start two rounds within five minutes. A clock that jumps back does not block the rounds.
+- **The five minutes hold everywhere.** The time of the next round is in the database and is claimed before the first request, so a restart, a crash halfway or "Check now" cannot start two rounds within five minutes. A clock that jumps back does not block the rounds. A round with nothing to read, the one of an order still without items, is not claimed: otherwise the first items added would wait for the next one. A catalogue missing or a day old is read all the same, because items are chosen from it.
 - **One request at a time per store**, two to four seconds apart. This is why a full catalogue read takes about twenty seconds.
 - **A refusal stops the round at once**: 401, 403, 429, any 5xx, a redirect, or HTML in place of JSON. The wait doubles from the interval up to six hours; a longer `Retry-After` wins, up to a day. A network failure is not a refusal and keeps the normal pace. The wait is never shorter than the interval. A home page without a build id is a challenge page, so it is a refusal too.
 - **What cannot be read is never "sold out".** One variant in an unexpected format rejects its whole page, and an empty category counts as unread: otherwise a change of format would look like products that disappeared. A status that is not in `STORE_STATUSES` is an unexpected format as well.
@@ -77,6 +77,7 @@ Measured on 22/12/2026 on the four stores.
 - **The cart of a shared page is a link, not a form**: `form-action 'self'` stops a form that is redirected to the store.
 - **Share has one choice of prices**, for the message and for the shared page. With a link already made, a new choice is saved at once, together with the message it prepares. When the rate is not known the page falls back to prices without VAT, but the choice saved stays.
 - **A shared page refreshes by asking for itself again** (`shared.js`) and compares the answer with the last one received, not with the screen, which a browser extension may have changed. An answer without `data-live`, like a failure or the challenge page of a proxy, leaves the last good state on screen. A 404 ends it.
+- **Archiving an order deletes its shared page**, and reopening it does not bring the link back: a new one has another code. For a bought order the link stays, so the client still sees what was bought.
 - **A shared order left without items keeps its Share button**: otherwise its link could not be deleted.
 - **Session and challenge cookies** are `Secure` when the page was opened over HTTPS, seen from `Origin` or `X-Forwarded-Proto`. A form from another site is refused by `hono/csrf`; behind an HTTPS proxy it passes thanks to `Sec-Fetch-Site`.
 
