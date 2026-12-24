@@ -152,7 +152,23 @@ describe("shared page", () => {
     expect(world.lines.join("\n")).not.toContain(token(id));
   });
 
-  it("follows the order: archived, reopened, emptied, deleted", async () => {
+  it("ends when the order is archived, and does not come back when it is reopened", async () => {
+    const { id } = world.order([one("DOOR-S-EU")]);
+    const other = world.order([one("EYE-T-W")]);
+    const path = await share(id, "net");
+    const kept = await share(other.id, "net");
+    expect((await visitor.post(`/orders/${id}/archive`)).status).toBe(303);
+    expect((await guest.get(path)).status).toBe(200);
+    world.orders.purchase(id);
+    await visitor.post(`/orders/${id}/archive`);
+    expectPublic(await guest.get(path), 404);
+    expect((await visitor.get(box(id))).text).toContain("Create link");
+    await visitor.post(`/orders/${id}/reopen`);
+    expectPublic(await guest.get(path), 404);
+    expect((await guest.get(kept)).status).toBe(200);
+  });
+
+  it("follows the order: bought, deleted", async () => {
     const { id, items } = world.order([one("DOOR-S-EU")]);
     const path = await share(id, "net");
     world.orders.purchase(id, new Map([[items[0]?.id ?? 0, 1]]));
