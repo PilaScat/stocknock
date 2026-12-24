@@ -20,7 +20,7 @@ export function isSharedPath(path: string): boolean {
 
 interface Answer {
   title: string;
-  status?: 200 | 404 | 500;
+  status?: 200 | 404 | 500 | 503;
   isLive?: boolean;
 }
 
@@ -45,7 +45,7 @@ function respond(c: Ctx, view: View, { title, status = 200, isLive = false }: An
               <img src="/assets/logo.svg" alt="" width="20" height="20" class="size-5" />
               Stocknock
             </header>
-            <main data-live={status === 500 ? undefined : "true"} class="flex flex-1 flex-col gap-6 py-6">
+            <main data-live={status >= 500 ? undefined : "true"} class="flex flex-1 flex-col gap-6 py-6">
               {children}
             </main>
             <footer class="pt-4 pb-8 text-sm text-ink-2">{view.copy.ui.footer.disclaimer}</footer>
@@ -86,15 +86,33 @@ function sharedPage(c: Ctx, services: Services, page: SharedPage): Response | Pr
     { title: view.copy.ui.shared.title, isLive: true },
     <>
       <PageHead title={order.name} lead={sourceLine(order, services, view)} />
-      <SharedSheet order={order} summary={summary} parts={parts} prices={page.prices} view={view} />
+      <SharedSheet order={order} summary={summary} parts={parts} prices={page.prices} cartPath={`/shared/${page.token}/cart`} view={view} />
     </>,
   );
+}
+
+async function openCart(c: Ctx, services: Services, { orderId, token }: SharedPage): Promise<Response> {
+  const { orders, carts } = services;
+  const order = orders.get(orderId);
+  const summary = orders.summary(order);
+  c.header("cache-control", "no-store");
+  c.header("x-robots-tag", "noindex");
+  if (order.state !== "open" || summary.available === 0) return c.redirect(`/shared/${token}`, 303);
+  const cart = await carts.linkFor(order, summary);
+  if (cart !== null) return c.redirect(cart.url, 303);
+  const view = viewOf(c, services);
+  const { shared } = view.copy.ui;
+  return respond(c, view, { title: shared.noCart, status: 503 }, <PageHead title={shared.noCart} lead={shared.noCartHint} back={{ href: `/shared/${token}`, label: order.name }} />);
 }
 
 export function sharedRoutes(app: Hono<Env>, services: Services): void {
   app.get("/shared/:token", (c) => {
     const page = services.sharedPages.find(c.req.param("token"));
     return page === null ? sharedProblem(c, services, 404) : sharedPage(c, services, page);
+  });
+  app.get("/shared/:token/cart", (c) => {
+    const page = services.sharedPages.find(c.req.param("token"));
+    return page === null ? sharedProblem(c, services, 404) : openCart(c, services, page);
   });
   app.all("/shared", (c) => sharedProblem(c, services, 404));
   app.all("/shared/*", (c) => sharedProblem(c, services, 404));
