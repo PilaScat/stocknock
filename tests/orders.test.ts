@@ -246,7 +246,7 @@ describe("message for the client", () => {
   const share = (order: Order, prices: SharedPrices, locale: "en" | "it" = "it") =>
     shareMessage(order, world.orders.summary(order), { prices, cart: null, locale, now: world.clock.now(), timeZone: "Europe/Rome" }).replaceAll("\u00a0", " ");
 
-  it("lists items, links, state and total in the three ways", () => {
+  it("lists items, links, state and total for every choice of prices", () => {
     const order = world.order([{ ...one("GATE-ONE-EU"), quantity: 3 }, { ...one("EYE-T-W"), optional: true }], ITALY);
     expect(share(order, "gross")).toBe(`Office, store UniFi Europa
 
@@ -260,6 +260,9 @@ Totale: 2.026,42 €, IVA inclusa
 Il totale comprende i facoltativi
 Prezzi e disponibilità del 22 dic 2026, spedizione esclusa`);
     expect(share(order, "net", "en")).toContain("Total: €1,661.00, VAT excluded");
+    const both = share(order, "both");
+    expect(both).toContain("3 × Gate One: 1.482,00 € + IVA = 1.808,04 €\n");
+    expect(both).toContain("\n\nTotale: 1.661,00 €, IVA esclusa\nTotale: 2.026,42 €, IVA inclusa\n");
     const none = share(order, "none");
     expect(none).not.toContain("€");
     expect(none).toContain("Disponibilità del 22 dic 2026");
@@ -268,13 +271,13 @@ Prezzi e disponibilità del 22 dic 2026, spedizione esclusa`);
   it("starts from the choice of the order and never invents a rate", async () => {
     const italian = world.order([one("DOOR-S-EU")], ITALY);
     const plain = world.order([one("DOOR-S-EU")]);
-    expect(defaultSharedPrices(italian, world.orders.summary(italian))).toBe("gross");
+    expect(defaultSharedPrices(italian, world.orders.summary(italian))).toBe("both");
     expect(defaultSharedPrices(plain, world.orders.summary(plain))).toBe("net");
-    expect(sharedPricesFor(world.orders.summary(italian))).toContain("gross");
+    expect(sharedPricesFor(world.orders.summary(italian))).toEqual(["none", "net", "gross", "both"]);
     await world.sync.round("us", [], "timer");
     const american = world.order([one("DOOR-S-EU")], { store: "us" });
     expect(sharedPricesFor(world.orders.summary(american))).toEqual(["none", "net"]);
-    expect(share(american, "gross", "en")).toContain("$35.00, taxes excluded");
+    for (const prices of ["gross", "both"] as const) expect(share(american, prices, "en")).toMatch(/Door Sensor: US\$35\.00\n[\s\S]*Total: US\$35\.00, taxes excluded\n(?!Total)/);
   });
 
   it("says when an item has no price or is not in the catalogue", () => {

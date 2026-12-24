@@ -136,29 +136,28 @@ function bindShare() {
   if (!form) return;
   let latest = 0;
   const showShareButton = () => {
-    for (const button of all("[data-share-text]", form)) button.hidden = typeof navigator.share !== "function";
+    for (const button of all("[data-share-text]")) button.hidden = typeof navigator.share !== "function";
   };
+  const shared = () => document.getElementById("shared");
   const load = async () => {
     const turn = ++latest;
-    form.dataset.busy = "true";
+    if (shared().dataset.ready) shared().dataset.busy = "true";
     try {
       const response = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { accept: "text/html" } });
       const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
       const part = parsed.querySelector("#shared");
       if (turn !== latest) return;
       if (!part) return location.reload();
-      form.querySelector("#shared").replaceWith(document.adoptNode(part));
+      shared().replaceWith(document.adoptNode(part));
       showShareButton();
     } catch {
       form.submit();
-    } finally {
-      if (turn === latest) delete form.dataset.busy;
     }
   };
   form.addEventListener("change", ({ target }) => {
     if (target.name) void load();
   });
-  if (form.querySelector("#shared").dataset.ready) showShareButton();
+  if (shared().dataset.ready) showShareButton();
   else void load();
 }
 

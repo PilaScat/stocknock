@@ -1,7 +1,7 @@
 import { formatPercent, type Copy } from "../../i18n/index.js";
 import { choiceName, stateLabel } from "../../orders/labels.js";
 import type { Order } from "../../orders/model.js";
-import { basesOf, pricesOnPage, type Basis, type PagePrices } from "../../orders/shared-pages.js";
+import { basesOf, pricesShown, type Basis, type SharedPrices } from "../../orders/share.js";
 import { amountOf, withVat, type Line, type OrderSummary } from "../../orders/summary.js";
 import { unitPrice } from "../../store/catalog.js";
 import { REGIONS, productUrl, type StoreId } from "../../store/regions.js";
@@ -37,7 +37,7 @@ export interface SheetProps {
   order: Order;
   summary: OrderSummary;
   parts: readonly Bought[];
-  prices: PagePrices;
+  prices: SharedPrices;
   view: View;
 }
 
@@ -89,6 +89,7 @@ function Totals({ order, summary, parts, columns, view }: SheetProps & { columns
 
 function Overview(props: SheetProps & { columns: readonly Column[] }) {
   const { order, summary, parts, columns, view } = props;
+  const { ui } = view.copy;
   const all = [summary, ...parts.map((part) => part.summary)].flatMap(({ lines }) => lines);
   const states = summary.lines.map(portState).sort((a, b) => LIT_FIRST.indexOf(a) - LIT_FIRST.indexOf(b));
   return (
@@ -104,7 +105,7 @@ function Overview(props: SheetProps & { columns: readonly Column[] }) {
           ) : null}
           <div>
             <p class="text-lg font-medium text-balance">{stateLine(order, summary, view)}</p>
-            {order.purchase === null ? null : <p class="text-ink-2">{view.copy.ui.order.itemCount(all.length)}</p>}
+            {order.purchase === null ? null : <p class="text-ink-2">{ui.order.itemCount(all.length)}</p>}
           </div>
         </div>
         {columns.length === 0 ? null : <Totals {...props} />}
@@ -229,7 +230,7 @@ function Items({ groups, columns, currency, view }: { groups: readonly Group[]; 
 
 export function SharedSheet(props: SheetProps) {
   const { order, summary, parts, view } = props;
-  const prices = pricesOnPage(props.prices, summary, ...parts.map((part) => part.summary));
+  const prices = pricesShown(props.prices, summary, ...parts.map((part) => part.summary));
   const columns = basesOf(prices).map((basis) => ({ basis, label: labelOf(basis, order.store, view.copy) }));
   const groups = groupsOf(props);
   return (
