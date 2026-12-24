@@ -5,6 +5,7 @@ import { basesOf, pricesShown, type Basis, type SharedPrices } from "../../order
 import { amountOf, withVat, type Line, type OrderSummary } from "../../orders/summary.js";
 import { unitPrice } from "../../store/catalog.js";
 import { REGIONS, productUrl, type StoreId } from "../../store/regions.js";
+import { Icon, buttonClass } from "../components.js";
 import { cx, money, sentence, type View } from "../view.js";
 import { Plate, Port, portState, type PortState } from "./port.js";
 import { stateLine } from "./state-line.js";
@@ -38,6 +39,7 @@ export interface SheetProps {
   summary: OrderSummary;
   parts: readonly Bought[];
   prices: SharedPrices;
+  cartPath: string;
   view: View;
 }
 
@@ -88,7 +90,7 @@ function Totals({ order, summary, parts, columns, view }: SheetProps & { columns
 }
 
 function Overview(props: SheetProps & { columns: readonly Column[] }) {
-  const { order, summary, parts, columns, view } = props;
+  const { order, summary, parts, columns, cartPath, view } = props;
   const { ui } = view.copy;
   const all = [summary, ...parts.map((part) => part.summary)].flatMap(({ lines }) => lines);
   const states = summary.lines.map(portState).sort((a, b) => LIT_FIRST.indexOf(a) - LIT_FIRST.indexOf(b));
@@ -107,6 +109,15 @@ function Overview(props: SheetProps & { columns: readonly Column[] }) {
             <p class="text-lg font-medium text-balance">{stateLine(order, summary, view)}</p>
             {order.purchase === null ? null : <p class="text-ink-2">{ui.order.itemCount(all.length)}</p>}
           </div>
+          {order.state === "open" && summary.available > 0 ? (
+            <div class="flex flex-col items-start gap-2">
+              <a href={cartPath} target="_blank" rel="noopener noreferrer nofollow" class={buttonClass("primary")}>
+                <Icon name="externalLink" />
+                {ui.shared.openCart}
+              </a>
+              <p class="text-sm text-ink-2">{ui.shared.cartHint}</p>
+            </div>
+          ) : null}
         </div>
         {columns.length === 0 ? null : <Totals {...props} />}
       </div>

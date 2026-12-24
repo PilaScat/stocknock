@@ -48,7 +48,7 @@ function boughtInPart(): number {
 }
 
 describe("shared page", () => {
-  it("shows the order to whoever has the link, and nothing to act on", async () => {
+  it("shows the order to whoever has the link, and nothing that changes it", async () => {
     const id = boughtInPart();
     const page = await guest.get(await share(id, "gross"));
     expectPublic(page, 200);
@@ -162,6 +162,62 @@ describe("shared page", () => {
     world.orders.remove(id);
     expectPublic(await guest.get(path), 404);
     expect(world.sharedPages.secrets()).toEqual([]);
+  });
+});
+
+describe("cart of the shared page", () => {
+  const cartOf = (id: number) => `${link(id)}/cart`;
+
+  async function shared(items: Parameters<World["order"]>[0]): Promise<number> {
+    const { id } = world.order(items, { name: "Harbour office", ...ITALY });
+    await share(id, "both");
+    return id;
+  }
+
+  it("is created when it is opened, and reused with the one of the message", async () => {
+    const id = await shared([{ quantity: 2, ...one("DOOR-S-EU") }, one("EYE-T-W")]);
+    const page = await guest.get(link(id));
+    expectPublic(page, 200);
+    expect(page.text).toContain("Open the cart");
+    expect(page.body).toContain(`href="${cartOf(id)}"`);
+    expect(world.store.carts).toHaveLength(0);
+    const opened = await guest.get(cartOf(id));
+    expect(opened.status).toBe(303);
+    expect(opened.location).toBe("https://eu.store.ui.com/eu/en/checkout/cart-1");
+    expect(opened.headers.get("cache-control")).toBe("no-store");
+    expect(opened.headers.get("x-robots-tag")).toBe("noindex");
+    expect(world.store.carts.map((items) => items.map(({ quantity }) => quantity))).toEqual([[2]]);
+    await guest.get(cartOf(id));
+    expect((await visitor.post(box(id))).text).toContain("/checkout/cart-1");
+    expect(world.store.carts).toHaveLength(1);
+    expect(world.lines.join("\n")).not.toContain(token(id));
+  });
+
+  it("is not offered with nothing to buy, and never asks the store for it", async () => {
+    const soldOut = await shared([one("EYE-T-W")]);
+    const bought = await shared([one("DOOR-S-EU")]);
+    world.orders.purchase(bought);
+    const requests = world.store.requests.length;
+    for (const id of [soldOut, bought]) {
+      expect((await guest.get(link(id))).body).not.toContain("/cart");
+      expect((await guest.get(cartOf(id))).location).toBe(link(id));
+    }
+    expectPublic(await guest.get("/shared/wrong/cart"), 404);
+    expectPublic(await guest.post(cartOf(bought)), 404);
+    expect(world.store.requests).toHaveLength(requests);
+  });
+
+  it("says when the store did not create it, and leads back to the page", async () => {
+    const id = await shared([one("DOOR-S-EU")]);
+    world.store.cartAnswer = () => ({ errors: [{ message: "changed" }] });
+    for (let visit = 0; visit < 3; visit += 1) {
+      const refused = await guest.get(cartOf(id));
+      expectPublic(refused, 503);
+      expect(refused.text).toContain("The store did not create the cart");
+      expect(refused.body).toContain(`href="${link(id)}"`);
+      expect(refused.body).not.toContain("data-live");
+    }
+    expect(world.store.carts).toHaveLength(1);
   });
 });
 
