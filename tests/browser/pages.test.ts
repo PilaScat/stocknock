@@ -20,6 +20,7 @@ let world: World;
 let server: ServerType;
 let base: string;
 let page: Page;
+let isReachable: boolean;
 
 beforeAll(async () => {
   browser = await Browser.start();
@@ -29,7 +30,9 @@ afterAll(() => browser.close());
 
 beforeEach(async () => {
   world = createWorld();
-  server = createAdaptorServer({ fetch: createApp(world, { assets }).fetch });
+  isReachable = true;
+  const app = createApp(world, { assets });
+  server = createAdaptorServer({ fetch: (request) => (isReachable ? app.fetch(request) : new Promise<Response>(() => undefined)) });
   await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
   base = `http://localhost:${(server.address() as AddressInfo).port}`;
   page = await browser.page(base);
@@ -101,7 +104,7 @@ describe("access", () => {
 describe("alerts on this device", () => {
   const shown = "navigator.serviceWorker.ready.then((worker) => worker.getNotifications()).then((list) => list.map(({ title, body, data }) => ({ title, body, data })))";
 
-  it("adds the device, shows an alert that arrives and says why it cannot", async () => {
+  it("adds the device, says why it cannot, and shows an alert even when the app does not answer", async () => {
     await signIn();
     const key = world.push.publicKey();
     const subscription = JSON.stringify(world.pushService.subscription());
@@ -120,6 +123,7 @@ describe("alerts on this device", () => {
     await page.send("ServiceWorker.enable");
     await page.until("navigator.serviceWorker.ready.then(({ active }) => active.state === 'activated')");
     await vi.waitFor(() => expect(page.workers).not.toEqual([]));
+    isReachable = false;
     const message = { title: "Office: everything is available", body: "Total €10.00", path: "/orders/1" };
     const deliverAndSee = async () => {
       await page.send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: page.workers.at(-1), data: JSON.stringify(message) });
@@ -127,6 +131,14 @@ describe("alerts on this device", () => {
     };
     await vi.waitFor(deliverAndSee, { timeout: 15_000 });
     expect((await page.run<unknown[]>(shown))[0]).toEqual({ title: message.title, body: message.body, data: { path: message.path } });
+  });
+
+  it("carries the images of the alerts inside the worker, with a policy that lets them show", async () => {
+    const answer = await fetch(`${base}/sw.js`);
+    const code = await answer.text();
+    expect(code.match(/data:image\/png;base64,/g)).toHaveLength(2);
+    expect(code).not.toContain("/assets/");
+    expect(answer.headers.get("content-security-policy")).toBe("default-src 'none'; img-src data:");
   });
 
   describe("already added", () => {

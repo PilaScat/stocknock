@@ -22,6 +22,7 @@ import { IMAGE_SERVICE } from "./parts/thumbnail.js";
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 const MAX_BODY = 4 * 1024 * 1024;
+const WORKER_POLICY = "default-src 'none'; img-src data:";
 const ASSET_AGE = "public, max-age=31536000, immutable";
 
 export interface AppOptions {
@@ -44,6 +45,12 @@ export function createApp(services: Services, { assets = new Map(), trustProxy =
     const given = BEARER.exec(c.req.header("authorization") ?? "")?.[1] ?? c.req.header("x-api-key") ?? "";
     if (!sameKey(given, services.settings.statusKey())) return c.json({ error: "A valid key is needed" }, 401);
     return c.json(statusOf(services));
+  });
+
+  app.get("/sw.js", (c) => {
+    const worker = assets.get("sw.js");
+    if (!worker) return c.notFound();
+    return c.body(worker.body, 200, { "content-type": worker.type, "cache-control": "no-cache", "content-security-policy": WORKER_POLICY, "x-content-type-options": "nosniff" });
   });
 
   app.use(
@@ -75,12 +82,6 @@ export function createApp(services: Services, { assets = new Map(), trustProxy =
     c.header("cache-control", isVersioned ? ASSET_AGE : "public, no-cache");
     if (c.req.header("if-none-match") === asset.etag) return c.body(null, 304);
     return c.body(asset.body, 200, { "content-type": asset.type });
-  });
-
-  app.get("/sw.js", (c) => {
-    const worker = assets.get("sw.js");
-    if (!worker) return c.notFound();
-    return c.body(worker.body, 200, { "content-type": worker.type, "cache-control": "no-cache" });
   });
 
   app.get("/manifest.webmanifest", (c) =>
