@@ -100,7 +100,10 @@ function newOrderPage(c: Ctx, values: OrderFormValues, problem: string | null) {
           </form>
         </Panel>
         <Panel title={ui.form.import}>
-          <ImportForm view={view} back="/orders/new" />
+          <div class="flex flex-col gap-4">
+            <p class="text-sm text-ink-2">{ui.form.importHint}</p>
+            <ImportForm view={view} back="/orders/new" />
+          </div>
         </Panel>
       </div>
     </>,
