@@ -508,6 +508,31 @@ describe("share page", () => {
     expect(text).toContain("No prices Without taxes");
     expect(text).not.toContain("With VAT");
   });
+
+  it("has one choice of prices, which the message and the link both follow", async () => {
+    const { id } = world.order([one("DOOR-S-EU")], ITALY);
+    const chosen = (body: string) => [...body.matchAll(/<input type="radio" name="prices" value="(\w+)" checked/g)].map((match) => match[1]);
+    const before = await visitor.get(`/orders/${id}/share`);
+    expect(before.body.match(/name="prices"/g)).toHaveLength(4);
+    expect(chosen(before.body)).toEqual(["both"]);
+    await visitor.post(`/orders/${id}/share`, { prices: "gross", locale: "en" });
+    expect(world.sharedPages.of(id)).toBeNull();
+    const created = await visitor.follow(await visitor.post(`/orders/${id}/shared-page`, { prices: "net", locale: "it" }));
+    expect(created.body).toContain('<option value="it" selected');
+    expect(chosen(created.body)).toEqual(["net"]);
+    const token = world.sharedPages.of(id)?.token;
+    const both = await visitor.post(`/orders/${id}/share`, { prices: "both", locale: "en" });
+    expect(both.text).toContain("Door Sensor: €35.00 + VAT = €42.70");
+    expect(world.sharedPages.of(id)).toEqual({ orderId: id, token, prices: "both" });
+    expect(chosen((await visitor.get(`/orders/${id}/share`)).body)).toEqual(["both"]);
+  });
+
+  it("keeps the choice of a link while the rate is not known", async () => {
+    const { id } = world.order([one("DOOR-S-EU")], { vat: true, country: "FR" });
+    world.sharedPages.save(id, "gross");
+    await visitor.post(`/orders/${id}/share`, { prices: "net", locale: "en" });
+    expect(world.sharedPages.of(id)?.prices).toBe("gross");
+  });
 });
 
 describe("settings page", () => {

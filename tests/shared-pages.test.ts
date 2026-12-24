@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DAY } from "../src/clock.js";
 import { openDatabase } from "../src/db/database.js";
 import { MIGRATIONS } from "../src/db/migrations.js";
-import type { PagePrices } from "../src/orders/shared-pages.js";
+import type { SharedPrices } from "../src/orders/share.js";
 import { ORIGIN, Visitor, type Visit } from "./support/visitor.js";
 import { createWorld, type World } from "./support/world.js";
 
@@ -28,7 +28,7 @@ const token = (id: number) => world.sharedPages.of(id)?.token ?? "";
 const link = (id: number) => `/shared/${token(id)}`;
 const withoutNonce = ({ body }: Visit) => body.replace(/nonce="[^"]*"/g, "");
 
-async function share(id: number, prices: PagePrices): Promise<string> {
+async function share(id: number, prices: SharedPrices): Promise<string> {
   await visitor.post(`/orders/${id}/shared-page`, { prices });
   return link(id);
 }

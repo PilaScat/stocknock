@@ -54,6 +54,7 @@ export const en = {
     cart: "Cart ready to buy:",
     notInCart: (items: string) => `Not in the cart: ${items}`,
     optional: "optional",
+    plusVat: (net: string, gross: string) => `${net} + VAT = ${gross}`,
     total: (total: string, basis: string) => `Total: ${total}, ${basis}`,
     optionalCounted: "Optional items are in the total",
     unpriced: "Items without a price are not in the total",

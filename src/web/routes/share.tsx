@@ -2,19 +2,24 @@ import type { Hono } from "hono";
 import { LOCALES, LOCALE_NAMES, type Locale } from "../../i18n/index.js";
 import type { CartLink } from "../../orders/carts.js";
 import type { Order } from "../../orders/model.js";
-import { SHARED_PRICES, defaultSharedPrices, shareMessage, sharedPricesFor, type SharedPrices } from "../../orders/share.js";
-import { PAGE_PRICES, defaultPagePrices, pagePricesFor, pricesOnPage, type PagePrices, type SharedPage } from "../../orders/shared-pages.js";
+import { SHARED_PRICES, defaultSharedPrices, pricesShown, shareMessage, sharedPricesFor, type SharedPrices } from "../../orders/share.js";
+import type { SharedPage } from "../../orders/shared-pages.js";
 import type { OrderSummary } from "../../orders/summary.js";
 import type { Services } from "../../services.js";
 import { REGIONS } from "../../store/regions.js";
-import { Button, Check, Confirm, Field, Group, Icon, PageHead, Panel, areaClass, inputClass } from "../components.js";
+import { Button, Check, Confirm, Group, Field, Icon, PageHead, Panel, areaClass, inputClass } from "../components.js";
 import { attempt, isSecure, numberParam, page, setFlash, textOf, type Ctx, type Env } from "../http.js";
 import { cx, type View } from "../view.js";
 
-interface Shared {
+const OPTIONS_FORM = "share-options";
+
+interface Options {
   prices: SharedPrices;
   locale: Locale;
-  message: string | null;
+}
+
+interface Message {
+  text: string;
   note: string | null;
 }
 
@@ -25,154 +30,161 @@ function noteOn(cart: CartLink | null, order: Order, { available }: OrderSummary
   return available === 0 ? share.nothing : share.noCart;
 }
 
-function PriceChoices({ order, choices, chosen, view }: { order: Order; choices: readonly PagePrices[]; chosen: PagePrices; view: View }) {
-  const { share } = view.copy.ui;
-  const hasVat = REGIONS[order.store].taxCountries.length > 0;
-  return (
-    <Group legend={share.prices}>
-      {choices.map((choice) => (
-        <Check type="radio" name="prices" value={choice} label={choice === "net" && !hasVat ? share.withoutTax : share.priceChoices[choice]} checked={choice === chosen} />
-      ))}
-    </Group>
-  );
-}
-
 function linkTo({ token }: SharedPage, c: Ctx, { settings }: Services): string {
   const here = `${isSecure(c) ? "https" : "http"}://${c.req.header("host") ?? new URL(c.req.url).host}`;
   return `${settings.values().publicAddress || here}/shared/${token}`;
 }
 
-function SharedPageBox({ order, summary, current, link, view }: { order: Order; summary: OrderSummary; current: SharedPage | null; link: string | null; view: View }) {
-  const { shared, actions } = view.copy.ui;
-  const action = `/orders/${order.id}/shared-page`;
-  const chosen = current === null ? defaultPagePrices(order, summary) : pricesOnPage(current.prices, summary);
+function OptionsForm({ order, summary, options, view }: { order: Order; summary: OrderSummary; options: Options; view: View }) {
+  const { share } = view.copy.ui;
+  const hasVat = REGIONS[order.store].taxCountries.length > 0;
   return (
-    <section id="shared-page" class="rounded-xl border bg-card p-5 sm:p-6">
-      <h2 class="text-lg font-medium">{shared.title}</h2>
-      <p class="mt-1 text-sm text-ink-2">{shared.hint}</p>
-      {link === null ? null : (
-        <Field id="shared-link" label={shared.link} class="mt-5">
-          <span class="flex gap-2">
-            <input id="shared-link" readonly value={link} class={cx(inputClass, "font-mono text-[13px]")} />
-            <Button type="button" icon="copy" label={actions.copy} data-copy="shared-link" data-done={actions.copied} />
-          </span>
-        </Field>
-      )}
-      <form id="shared-page-form" method="post" action={action} class="mt-5">
-        <PriceChoices order={order} choices={pagePricesFor(summary)} chosen={chosen} view={view} />
-      </form>
-      <div class="mt-5 flex flex-wrap items-center gap-2">
-        <Button form="shared-page-form" label={current === null ? shared.create : actions.save} />
-        {current === null ? null : <Confirm label={actions.delete} hint={shared.deleteHint} action={`${action}/delete`} cancel={actions.cancel} opens="above" />}
+    <form id={OPTIONS_FORM} method="post" action={`/orders/${order.id}/share`} data-share-form class="flex flex-col gap-6 rounded-xl border bg-card p-5 sm:p-6">
+      <div>
+        <Group legend={share.prices}>
+          {sharedPricesFor(summary).map((choice) => (
+            <Check type="radio" name="prices" value={choice} label={choice === "net" && !hasVat ? share.withoutTax : share.priceChoices[choice]} checked={choice === options.prices} />
+          ))}
+        </Group>
+        <p class="mt-2 text-sm text-ink-2">{share.pricesHint}</p>
       </div>
-    </section>
+      <Field id="locale" label={share.language}>
+        <select id="locale" name="locale" class={inputClass}>
+          {LOCALES.map((item) => (
+            <option value={item} selected={item === options.locale}>
+              {LOCALE_NAMES[item]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <noscript>
+        <Button label={share.prepare} />
+      </noscript>
+    </form>
   );
 }
 
-function sharePage(c: Ctx, services: Services, order: Order, summary: OrderSummary, { prices, locale, message, note }: Shared) {
+function LinkPanel({ order, link, view }: { order: Order; link: string | null; view: View }) {
+  const { shared, actions } = view.copy.ui;
+  const action = `/orders/${order.id}/shared-page`;
+  return (
+    <Panel id="shared-page" title={shared.title}>
+      <div class="flex flex-col gap-4">
+        <p class="text-sm text-ink-2">{shared.hint}</p>
+        {link === null ? (
+          <div>
+            <Button form={OPTIONS_FORM} formaction={action} label={shared.create} />
+          </div>
+        ) : (
+          <>
+            <input id="shared-link" readonly value={link} aria-label={shared.link} class={cx(inputClass, "font-mono text-[13px]")} />
+            <div class="flex flex-wrap items-center gap-2">
+              <Button type="button" icon="copy" label={actions.copy} data-copy="shared-link" data-done={actions.copied} />
+              <Confirm label={actions.delete} hint={shared.deleteHint} action={`${action}/delete`} cancel={actions.cancel} />
+            </div>
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function MessagePanel({ message, view }: { message: Message | null; view: View }) {
+  const { share, actions } = view.copy.ui;
+  return (
+    <Panel title={share.message}>
+      <div id="shared" data-ready={message === null ? undefined : "true"} aria-live="polite" class="flex flex-col gap-4">
+        {message === null ? (
+          <p class="flex items-center gap-3 text-ink-2">
+            <Icon name="loaderCircle" class="spin" />
+            {share.preparing}
+          </p>
+        ) : (
+          <>
+            <textarea id="message" rows={18} aria-label={share.message} class={cx(areaClass, "text-sm")}>
+              {message.text}
+            </textarea>
+            {message.note ? <p class="text-sm text-ink-2">{message.note}</p> : null}
+            <div class="flex flex-wrap gap-2">
+              <Button type="button" look="primary" icon="share" label={share.send} data-share-text="message" hidden />
+              <Button type="button" icon="copy" label={actions.copy} data-copy="message" data-done={actions.copied} />
+            </div>
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function sharePage(c: Ctx, services: Services, order: Order, summary: OrderSummary, options: Options, message: Message | null) {
   const view = c.get("view");
   const { ui } = view.copy;
   const current = services.sharedPages.of(order.id);
-  const box = <SharedPageBox order={order} summary={summary} current={current} link={current && linkTo(current, c, services)} view={view} />;
-  const head = <PageHead title={ui.share.title} back={{ href: `/orders/${order.id}`, label: order.name }} />;
-  const options = { title: ui.share.title, section: "orders" } as const;
-  if (summary.lines.length === 0) {
-    return page(
-      c,
-      options,
-      <>
-        {head}
-        {box}
-      </>,
-    );
-  }
+  const link = <LinkPanel order={order} link={current && linkTo(current, c, services)} view={view} />;
   return page(
     c,
-    options,
+    { title: ui.share.title, section: "orders" },
     <>
-      {head}
-      <form method="post" action={`/orders/${order.id}/share`} data-share-form class="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <Panel>
-          <div class="flex flex-col gap-5">
-            <PriceChoices order={order} choices={sharedPricesFor(summary)} chosen={prices} view={view} />
-            <Field id="locale" label={ui.share.language}>
-              <select id="locale" name="locale" class={inputClass}>
-                {LOCALES.map((item) => (
-                  <option value={item} selected={item === locale}>
-                    {LOCALE_NAMES[item]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <noscript>
-              <Button label={ui.share.prepare} />
-            </noscript>
+      <PageHead title={ui.share.title} back={{ href: `/orders/${order.id}`, label: order.name }} />
+      {summary.lines.length === 0 ? (
+        link
+      ) : (
+        <div class="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <OptionsForm order={order} summary={summary} options={options} view={view} />
+          <div class="flex min-w-0 flex-col gap-6">
+            {link}
+            <MessagePanel message={message} view={view} />
           </div>
-        </Panel>
-        <Panel>
-          <div id="shared" data-ready={message === null ? undefined : "true"} aria-live="polite" class="flex flex-col gap-4">
-            {message === null ? (
-              <p class="flex items-center gap-3 text-ink-2">
-                <Icon name="loaderCircle" class="spin" />
-                {ui.share.preparing}
-              </p>
-            ) : (
-              <>
-                <Field id="message" label={ui.share.message}>
-                  <textarea id="message" rows={18} class={cx(areaClass, "text-sm")}>
-                    {message}
-                  </textarea>
-                </Field>
-                {note ? <p class="text-sm text-ink-2">{note}</p> : null}
-                <div class="flex flex-wrap gap-2">
-                  <Button type="button" look="primary" icon="share" label={ui.share.send} data-share-text="message" hidden />
-                  <Button type="button" icon="copy" label={ui.actions.copy} data-copy="message" data-done={ui.actions.copied} />
-                </div>
-              </>
-            )}
-          </div>
-        </Panel>
-      </form>
-      {box}
+        </div>
+      )}
     </>,
   );
 }
 
 export function shareRoutes(app: Hono<Env>, services: Services): void {
   const { orders, carts, sharedPages, clock, timeZone } = services;
+  const localeIn = (text: string | undefined, view: View) => LOCALES.find((item) => item === text) ?? view.locale;
+
+  function pricesFor(order: Order, summary: OrderSummary): SharedPrices {
+    const current = sharedPages.of(order.id);
+    return current === null ? defaultSharedPrices(order, summary) : pricesShown(current.prices, summary);
+  }
+
+  async function optionsIn(c: Ctx, order: Order, summary: OrderSummary): Promise<Options> {
+    const form = await c.req.formData();
+    const prices = SHARED_PRICES.find((choice) => choice === textOf(form, "prices")) ?? pricesFor(order, summary);
+    return { prices, locale: localeIn(textOf(form, "locale"), c.get("view")) };
+  }
 
   app.get("/orders/:id{[0-9]+}/share", (c) => {
     const order = orders.get(numberParam(c, "id"));
     const summary = orders.summary(order);
     if (summary.lines.length === 0 && sharedPages.of(order.id) === null) return c.redirect(`/orders/${order.id}`, 303);
-    return sharePage(c, services, order, summary, { prices: defaultSharedPrices(order, summary), locale: c.get("view").locale, message: null, note: null });
+    return sharePage(c, services, order, summary, { prices: pricesFor(order, summary), locale: localeIn(c.req.query("locale"), c.get("view")) }, null);
   });
 
   app.post("/orders/:id{[0-9]+}/share", async (c) => {
-    const view = c.get("view");
     const order = orders.get(numberParam(c, "id"));
     const summary = orders.summary(order);
-    const form = await c.req.formData();
-    const prices = SHARED_PRICES.find((choice) => choice === textOf(form, "prices")) ?? defaultSharedPrices(order, summary);
-    const locale = LOCALES.find((item) => item === textOf(form, "locale")) ?? view.locale;
+    const options = await optionsIn(c, order, summary);
+    if (sharedPages.of(order.id) !== null && options.prices !== pricesFor(order, summary)) sharedPages.save(order.id, options.prices);
     const cart = await carts.linkFor(order, summary);
-    const message = shareMessage(order, summary, { prices, locale, cart, now: clock.now(), timeZone });
-    return sharePage(c, services, order, summary, { prices, locale, message, note: noteOn(cart, order, summary, view) });
+    const text = shareMessage(order, summary, { ...options, cart, now: clock.now(), timeZone });
+    return sharePage(c, services, order, summary, options, { text, note: noteOn(cart, order, summary, c.get("view")) });
   });
 
   app.post("/orders/:id{[0-9]+}/shared-page", async (c) => {
     const order = orders.get(numberParam(c, "id"));
-    const form = await c.req.formData();
-    const prices = PAGE_PRICES.find((choice) => choice === textOf(form, "prices"));
-    return attempt(c, `/orders/${order.id}/share#shared-page`, () => {
-      sharedPages.save(order.id, prices ?? defaultPagePrices(order, orders.summary(order)));
+    const { prices, locale } = await optionsIn(c, order, orders.summary(order));
+    return attempt(c, `/orders/${order.id}/share?locale=${locale}`, () => {
+      sharedPages.save(order.id, prices);
       setFlash(c, c.get("view").copy.ui.notices.saved);
     });
   });
 
   app.post("/orders/:id{[0-9]+}/shared-page/delete", (c) => {
     const order = orders.get(numberParam(c, "id"));
-    return attempt(c, `/orders/${order.id}/share#shared-page`, () => {
+    return attempt(c, `/orders/${order.id}/share`, () => {
       sharedPages.remove(order.id);
       setFlash(c, c.get("view").copy.ui.notices.removed);
     });

@@ -52,6 +52,7 @@ export const it: Copy = {
     cart: "Carrello già pronto:",
     notInCart: (items) => `Non sono nel carrello: ${items}`,
     optional: "facoltativo",
+    plusVat: (net, gross) => `${net} + IVA = ${gross}`,
     total: (total, basis) => `Totale: ${total}, ${basis}`,
     optionalCounted: "Il totale comprende i facoltativi",
     unpriced: "Il totale non comprende gli articoli senza prezzo",

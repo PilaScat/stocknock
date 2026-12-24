@@ -83,9 +83,9 @@ export function Group({ legend, children }: { legend: string; children: Child })
   );
 }
 
-export function Panel({ title, children, class: extra }: { title?: string; children: Child; class?: string }) {
+export function Panel({ title, id, children, class: extra }: { title?: string; id?: string; children: Child; class?: string }) {
   return (
-    <section class={cx("rounded-xl border bg-card p-5 sm:p-6", extra)}>
+    <section id={id} class={cx("rounded-xl border bg-card p-5 sm:p-6", extra)}>
       {title ? <h2 class="text-lg font-medium">{title}</h2> : null}
       <div class={title ? "mt-5" : undefined}>{children}</div>
     </section>
