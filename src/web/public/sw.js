@@ -2,7 +2,7 @@ self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("push", (event) => {
   const { title, body, path } = event.data.json();
-  event.waitUntil(self.registration.showNotification(title, { body, icon: "/assets/icon-192.png", badge: "/assets/badge-96.png", data: { path } }));
+  event.waitUntil(self.registration.showNotification(title, { body, icon: "/assets/blank-192.png", badge: "/assets/badge-96.png", data: { path } }));
 });
 
 async function openPage(path) {

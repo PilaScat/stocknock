@@ -33,9 +33,9 @@ beforeEach(() => {
 });
 
 describe("service worker", () => {
-  it("shows the alert it receives", async () => {
+  it("shows the alert it receives, with a blank icon next to the one of the system", async () => {
     await happens("push", { data: { json: () => ({ title: "Office: ready", body: "Total €10.00", path: "/orders/3" }) } });
-    expect(showNotification).toHaveBeenCalledWith("Office: ready", { body: "Total €10.00", icon: "/assets/icon-192.png", badge: "/assets/badge-96.png", data: { path: "/orders/3" } });
+    expect(showNotification).toHaveBeenCalledWith("Office: ready", { body: "Total €10.00", icon: "/assets/blank-192.png", badge: "/assets/badge-96.png", data: { path: "/orders/3" } });
   });
 
   it("opens the order when the alert is pressed, or goes back to its page", async () => {
