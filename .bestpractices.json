@@ -194,7 +194,7 @@
   "updateable_reused_components_status": "Met",
   "updateable_reused_components_justification": "The dependencies come from npm and pip and are not copied into the repository, apart from the icons that are used, which a script makes again from their package. https://github.com/PilaScat/stocknock/blob/main/scripts/sync-icons.mjs",
   "interfaces_current_status": "Met",
-  "interfaces_current_justification": "The no-deprecated rule of typescript-eslint finds one parameter of zod, in src/orders/model.ts, and nothing else in src and tests.",
+  "interfaces_current_justification": "The no-deprecated rule of typescript-eslint finds nothing in src and tests.",
   "automated_integration_testing_status": "Met",
   "automated_integration_testing_justification": "CI runs on every pull request, the only way into main, with the tests, the browser tests and the test of the running container, and reports the result. https://github.com/PilaScat/stocknock/blob/main/.github/workflows/ci.yml",
   "regression_tests_added50_status": "Met",

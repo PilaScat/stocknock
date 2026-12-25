@@ -38,7 +38,7 @@ function hasTaxRate({ store, vat, country }: { store: StoreId; vat: boolean; cou
 }
 
 export const orderFields = z.object({ name: z.string().trim().min(1).max(MAX_NAME), store: z.enum(STORE_IDS), ...taxFields });
-export const orderInput = orderFields.refine(hasTaxRate, { path: ["country"], message: "The store has no VAT rate for this country" });
+export const orderInput = orderFields.refine(hasTaxRate, { path: ["country"], error: "The store has no VAT rate for this country" });
 export type OrderInput = z.input<typeof orderInput>;
 
 export interface OrderItem {
