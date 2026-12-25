@@ -15,9 +15,11 @@
   <a href="https://github.com/PilaScat/stocknock/pkgs/container/stocknock"><img src="https://ghcr-badge.egpl.dev/pilascat/stocknock/size" alt="Image size"></a>
   <a href="https://github.com/PilaScat/stocknock/pkgs/container/stocknock"><img src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ED?logo=docker&amp;logoColor=white" alt="Platforms"></a>
   <a href="https://ca.unraid.net/apps/stocknock-0rpnold08l8a8l"><img src="https://img.shields.io/badge/Unraid-Community%20Apps-F15A2C?logo=unraid&amp;logoColor=white" alt="Unraid Community Apps"></a>
+  <br>
   <a href="https://scorecard.dev/viewer/?uri=github.com/PilaScat/stocknock"><img src="https://api.scorecard.dev/projects/github.com/PilaScat/stocknock/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://www.bestpractices.dev/projects/18688"><img src="https://www.bestpractices.dev/projects/18688/badge" alt="OpenSSF Best Practices"></a>
   <a href="https://github.com/sponsors/PilaScat"><img src="https://img.shields.io/badge/sponsor-GitHub-ea4aaa?logo=githubsponsors" alt="Sponsor"></a>
+  <a href="https://github.com/PilaScat/stocknock/stargazers"><img src="https://img.shields.io/github/stars/PilaScat/stocknock?style=social" alt="Stars on GitHub"></a>
 </p>
 
 ## What it does
