@@ -158,13 +158,18 @@ Everything else is in Settings.
 
 | File | Topic |
 |---|---|
+| [docs/architecture.md](docs/architecture.md) | The parts of the app and how they work together. |
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisions and pitfalls of the project. |
 | [docs/api.md](docs/api.md) | Status API and Homepage widget. |
 | [docs/operations.md](docs/operations.md) | Deploy, HTTPS, shared pages, updates, backup, release and smoke test. |
+| [docs/security-design.md](docs/security-design.md) | What to expect in terms of security, threats and protections. |
+| [docs/roadmap.md](docs/roadmap.md) | What the project intends to do, and not to do. |
 | [docs/UI-COPY.md](docs/UI-COPY.md) | Rules for the visible texts. |
 | [CHANGELOG.md](CHANGELOG.md) | Notes of each version. |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a problem and propose a change. |
+| [GOVERNANCE.md](GOVERNANCE.md) | Who decides, and how. |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How to behave here, and how to report who does not. |
 
 ## Contributing
 
