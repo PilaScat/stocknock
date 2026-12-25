@@ -160,13 +160,18 @@ I documenti sono in inglese.
 
 | File | Argomento |
 |---|---|
+| [docs/architecture.md](docs/architecture.md) | Le parti dell'app e come lavorano insieme. |
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisioni e trappole del progetto. |
 | [docs/api.md](docs/api.md) | API di stato e widget per Homepage. |
 | [docs/operations.md](docs/operations.md) | Deploy, HTTPS, pagine condivise, aggiornamenti, backup, rilascio e smoke test. |
+| [docs/security-design.md](docs/security-design.md) | Cosa aspettarsi per la sicurezza, minacce e protezioni. |
+| [docs/roadmap.md](docs/roadmap.md) | Cosa il progetto intende fare e non fare. |
 | [docs/UI-COPY.md](docs/UI-COPY.md) | Regole per i testi visibili. |
 | [CHANGELOG.md](CHANGELOG.md) | Note di ogni versione. |
 | [SECURITY.md](SECURITY.md) | Come segnalare una vulnerabilità. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Come segnalare un problema e proporre una modifica. |
+| [GOVERNANCE.md](GOVERNANCE.md) | Chi decide, e come. |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Come ci si comporta qui, e come segnalare chi non lo fa. |
 
 ## Contribuire
 
