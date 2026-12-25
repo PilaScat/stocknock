@@ -35,6 +35,8 @@ Three known limits, not vulnerabilities:
 - whoever has signed in can add a destination and make the container call any host it sees, those of the local network included;
 - whoever has the link of a shared page reads that order without signing in, until the page is deleted.
 
+What to expect from the app, the threats considered and how they are countered are in [docs/security-design.md](docs/security-design.md).
+
 Problems of Apprise go to [its project](https://github.com/caronc/apprise/security). The store does not belong to this project: its problems must be reported to Ubiquiti.
 
 ## Verifying an image
