@@ -4,7 +4,7 @@ What to expect from Stocknock in terms of security, which threats it considers, 
 
 ## What to expect
 
-- Without signing in, only the shared pages that were created can be read, and only by whoever has their link.
+- Without signing in, an order can be read only with the link of its shared page, and the state of the orders only with the key of the status API.
 - The password cannot be read from the database, and neither can the token of a session.
 - The addresses of the destinations are never shown again after they are saved, and do not appear in the log or in the export of the orders.
 - The app contacts only the store, the push services of the browsers, GitHub and the destinations that were added.
@@ -24,7 +24,7 @@ What is worth protecting: the credentials inside the addresses of the destinatio
 
 | Who | What they could try | What stops them |
 |---|---|---|
-| Someone who reaches the port | Guess the password, get in without a session | scrypt, lock of the address for 15 minutes after five wrong passwords, one check of the session before every page that is not public |
+| Someone who reaches the port | Guess the password, get in without a session, read the status API | scrypt, lock of the address for 15 minutes after five wrong passwords, one check of the session before every page that is not public, a random key for the API |
 | A site open in the same browser | Send a form in the name of who has signed in, frame the app | Origin check, `SameSite` cookies, `frame-ancestors 'none'` |
 | Someone with the link of a shared page | Read other orders, change something, insist with the store | Random codes of 192 bits, no form in the page, one cart an hour and a failure kept for five minutes |
 | The store, or who answers in its place | Send pages in an unexpected format, huge ones, addresses elsewhere, or code in a name | HTTPS, closed list of hosts, redirects followed only to the page of the same product, limit of 12 MB, schemas, escaped output |
