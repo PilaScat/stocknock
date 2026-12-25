@@ -27,7 +27,7 @@ The ruleset of GitHub refuses a push to `main`. Every change goes through a pull
 1. a branch for each topic (`feat/…`, `fix/…`, `docs/…`), with the commits split by feature;
 2. the four checks, locally;
 3. push of the branch and `gh pr create`;
-4. `gh pr checks --watch`: the job "Test, types, lint, build and security" must be green;
+4. `gh pr checks --watch`: the job "Test, types, lint, build and security" must be green, on a branch that contains the latest `main` (`gh pr update-branch --rebase` updates it);
 5. `gh pr merge --rebase --delete-branch`, then `git pull` on `main`.
 
 A release tag is pushed only with the approval of the maintainer, from an up-to-date `main`.

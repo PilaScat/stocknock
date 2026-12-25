@@ -117,6 +117,8 @@ All of them can also be launched by hand.
 
 `main` is entered only with a pull request, merged with a rebase, so the commits stay split by feature. No approval is needed, because there is one maintainer.
 
+A branch must contain the latest `main`. When another pull request is merged first, `gh pr update-branch <number> --rebase` updates it, and CI runs again.
+
 ## Smoke test
 
 `sh scripts/smoke.sh` builds the image and tries it as in production. It needs Docker and `curl`. It checks:
